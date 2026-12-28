@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+  GODOT_ZIP_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+  TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Recuperar Godot de la caché
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+
+      - name: Descargar Godot y la plantilla web
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          curl -fsSL -o /tmp/godot.zip "$GODOT_URL/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          curl -fsSL -o /tmp/templates.tpz "$GODOT_URL/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          echo "$GODOT_ZIP_SHA512  /tmp/godot.zip" | sha512sum -c
+          echo "$TEMPLATES_SHA512  /tmp/templates.tpz" | sha512sum -c
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v$GODOT_VERSION-stable_linux.x86_64 ~/godot/godot
+          unzip -qj /tmp/templates.tpz templates/version.txt templates/web_nothreads_release.zip \
+            templates/web_nothreads_debug.zip \
+            -d ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+
+      - name: Instalar herramientas
+        run: pip install -r requirements-dev.txt
+
+      - name: Validar
+        run: GODOT=~/godot/godot python tools/check.py
+
+      - name: Exportar a web
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.pck && test -s build/web/index.wasm
+
+      - name: Guardar el juego
+        uses: actions/upload-artifact@v7
+        with:
+          name: juego-web
+          path: build/web
+          retention-days: 7
