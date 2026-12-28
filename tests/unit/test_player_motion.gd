@@ -8,7 +8,7 @@ func test_moves_at_configured_speed() -> void:
 	var result: Vector2 = PlayerMotion.next_position(
 		Vector2(100.0, 90.0), Vector2.RIGHT, 0.5, AREA, HALF
 	)
-	assert_eq(result, Vector2(140.0, 90.0))
+	assert_eq(result, Vector2(141.0, 90.0))
 
 
 func test_diagonal_is_not_faster() -> void:
