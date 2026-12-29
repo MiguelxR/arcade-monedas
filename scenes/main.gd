@@ -6,6 +6,7 @@ const COIN_COUNT: int = 5
 
 var _score: Score = Score.new()
 var _countdown: Countdown = Countdown.new()
+var _lives: PlayerLives = PlayerLives.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _coins: Array[Coin] = []
 
@@ -24,11 +25,22 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _countdown.is_over():
+	if _is_over():
 		return
 	_countdown.advance(delta)
+	_lives.advance(delta)
 	_show_time()
-	if _countdown.is_over():
+	_player.visible = _lives.is_player_visible()
+	if _is_over():
+		_end_game()
+
+
+func hit_player() -> void:
+	if _is_over():
+		return
+	_lives.take_hit()
+	_player.visible = _lives.is_player_visible()
+	if _lives.is_game_over():
 		_end_game()
 
 
@@ -36,7 +48,7 @@ func _physics_process(delta: float) -> void:
 ## el motor no detectaría un contacto nuevo. Se aplaza porque el motor no permite añadir
 ## áreas mientras avisa de una colisión.
 func _on_coin_collected(coin: Coin) -> void:
-	if _countdown.is_over():
+	if _is_over():
 		return
 	_score.add_coin()
 	_show_score()
@@ -57,8 +69,13 @@ func _spawn_coin() -> void:
 	_coin_layer.add_child(coin)
 
 
+func _is_over() -> bool:
+	return _countdown.is_over() or _lives.is_game_over()
+
+
 func _end_game() -> void:
 	_player.set_physics_process(false)
+	_player.show()
 	_end_label.show()
 
 
