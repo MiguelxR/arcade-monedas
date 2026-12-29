@@ -21,3 +21,5 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-14 | Una moneda especial suma 5 puntos | Confirmada | 8 |
 | R-15 | Una de cada 10 monedas que aparecen es especial | Por confirmar | 8 |
 | R-16 | Cada 15 segundos los enemigos ganan un 10 % de su velocidad inicial | Por confirmar | 9 |
+| R-17 | Una moneda mide 8 × 8 píxeles | Confirmada | 2 |
+| R-18 | La puntuación se ve en la esquina superior izquierda | Confirmada | 2 |

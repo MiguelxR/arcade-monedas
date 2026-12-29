@@ -6,7 +6,7 @@ minutos dedicados y las rondas de cambios.
 | # | Título | Criterios de aceptación | Reglas | Uso |
 |---|---|---|---|---|
 | 1 | Tres vidas | Empieza con 3; un golpe quita 1; con 0 termina la partida | R-03, R-04 | Referencia |
-| 2 | Monedas y puntos | Recoger una moneda suma 1 y aparece otra en un punto libre | R-05, R-06 | Referencia |
+| 2 | Monedas y puntos | Recoger una moneda suma 1 y aparece otra en un punto libre | R-05, R-06, R-17, R-18 | Referencia |
 | 3 | Cuenta atrás | Empieza en 60; al llegar a 0 termina la partida | R-07 | Referencia |
 | 4 | Invulnerabilidad | Dos golpes en menos de 1 s quitan una vida; después de 1 s, dos | R-08 | Factoría |
 | 5 | Enemigo que patrulla | Cambia de sentido en cada extremo y golpea al jugador al tocarlo | R-09, R-10 | Factoría |
