@@ -35,3 +35,5 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-28 | El récord se conserva al cerrar y volver a abrir el juego | Confirmada | 6 |
 | R-29 | El récord se muestra en el menú de inicio, no antes de la issue 10 | Confirmada | 10 |
 | R-30 | Las vidas restantes se ven arriba, en el centro | Confirmada | 5 |
+| R-31 | Las vidas se muestran solo con el número («3»), como la puntuación y el tiempo | Confirmada | 5 |
+| R-32 | Al terminar la partida, las vidas siguen visibles; muestran «0» si se perdieron todas | Confirmada | 5 |
