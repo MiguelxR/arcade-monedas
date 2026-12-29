@@ -118,12 +118,14 @@ func _assert_positions(top: Vector2, bottom: Vector2) -> void:
 	assert_almost_eq(_enemies[1].position, bottom, MARGIN)
 
 
+## Comprueba cada paso: un enemigo en marcha puede dar la vuelta y acabar donde empezó.
 func _assert_enemies_are_stopped() -> void:
 	var top: Vector2 = _enemies[0].position
 	var bottom: Vector2 = _enemies[1].position
-	simulate(_main, 60, STEP)
-	assert_eq(_enemies[0].position, top)
-	assert_eq(_enemies[1].position, bottom)
+	for i: int in 60:
+		simulate(_main, 1, STEP)
+		assert_eq(_enemies[0].position, top)
+		assert_eq(_enemies[1].position, bottom)
 
 
 func _lives() -> String:
