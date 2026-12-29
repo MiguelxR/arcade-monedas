@@ -8,12 +8,13 @@ pequeños y fáciles de leer valen más que los completos.
 
     python tools/check.py
 
-Es lo mismo que ejecuta el CI. Un cambio está terminado cuando este comando pasa y cada
-criterio de aceptación tiene un test.
+El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su especificación
+de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
+hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.
 
 ## Dónde va cada cosa
 
-- `logic/`: reglas del juego, sin nodos, entrada ni archivos, para poder probarlas solas.
+- `logic/`: reglas del juego, para poder probarlas solas.
 - `scenes/`: escenas y scripts que conectan nodos con `logic/`.
 - `tests/unit/` prueba `logic/`; `tests/integration/` prueba escenas.
 - `docs/domain-rules.md`: reglas del juego. Es la fuente de verdad.
@@ -28,7 +29,8 @@ criterio de aceptación tiene un test.
 - `.github/`, `tools/`, `addons/` y la configuración de avisos de `project.godot` quedan
   fuera de las tareas del juego: son los controles que validan tu trabajo.
 - `assets/` contiene arte hecho a mano. Usa `ColorRect` como marcador si falta un sprite.
-- `user://` se comparte entre worktrees. En los tests, usa una ruta temporal propia.
+- `user://` se comparte entre worktrees. Un test que termina una partida con puntos cambia antes
+  la ruta del récord: `check.py` no detecta que se use la real sin nombrarla.
 - Incluye en el commit los archivos `.uid` que genera Godot; `.godot/` no.
 
 Si algo te impide terminar (una herramienta, un permiso, una regla ausente), explícalo en la

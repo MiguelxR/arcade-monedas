@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Especificar la issue $ARGUMENTS
 
-Objetivo: una PR cuyo único archivo sea `specs/<número>/spec.md`, según `specs/_plantilla.md`.
+Objetivo: una PR con `specs/<número>/spec.md`, según `specs/_plantilla.md`.
 Al fusionarla, el mantenedor aprueba lo que se va a construir: debe poder decidir en pocos
 minutos y sin abrir el código.
 
@@ -38,7 +38,8 @@ Para también si la issue necesita código de otra que aún no está en `main`.
 - Cada criterio de la issue aparece con valores concretos, su regla y el archivo y nombre del
   test que lo demuestra. Los casos límite que cambian el resultado son criterios propios.
 - Los archivos que se pueden tocar son una lista cerrada, tests incluidos. Es el límite que
-  tendrá quien implemente.
+  tendrá quien implemente, y el CI la lee: conserva el formato de la plantilla, con una ruta
+  entre comillas invertidas al principio de cada línea.
 - Los tests existentes que dejarán de ser válidos figuran con su nombre y el motivo. Búscalos:
   un cambio de regla suele romper tests de issues anteriores.
 - «Diseño» explica dónde vive la regla y quién la usa, sin adelantar el código.
@@ -46,7 +47,6 @@ Para también si la issue necesita código de otra que aún no está en `main`.
 
 ## Terminado
 
-La PR está abierta contra `main`, su diff contiene solo `spec.md` y el CI está en verde. La
-descripción sigue la plantilla de PR, con «esta PR» como especificación, y destaca las
-interpretaciones que se aprueban al fusionar. Responde con el enlace; la fusión y la
-implementación quedan para el mantenedor.
+La PR está abierta contra `main` y el CI está en verde. La descripción sigue la plantilla de PR,
+con «esta PR» como especificación, y destaca las interpretaciones que se aprueban al fusionar.
+Responde con el enlace; la fusión y la implementación quedan para el mantenedor.
