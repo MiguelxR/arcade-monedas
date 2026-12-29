@@ -34,3 +34,4 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-27 | Al terminar la partida, los enemigos se detienen | Confirmada | 5 |
 | R-28 | El récord se conserva al cerrar y volver a abrir el juego | Confirmada | 6 |
 | R-29 | El récord se muestra en el menú de inicio, no antes de la issue 10 | Confirmada | 10 |
+| R-30 | Las vidas restantes se ven arriba, en el centro | Confirmada | 5 |
