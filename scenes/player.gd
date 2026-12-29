@@ -9,3 +9,7 @@ func _physics_process(delta: float) -> void:
 	position = PlayerMotion.next_position(
 		position, direction, delta, get_viewport_rect(), HALF_SIZE
 	)
+
+
+func get_rect() -> Rect2:
+	return Rect2(position - HALF_SIZE, HALF_SIZE * 2.0)
