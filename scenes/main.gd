@@ -12,6 +12,7 @@ var _countdown: Countdown = Countdown.new()
 var _lives: PlayerLives = PlayerLives.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _coins: Array[Coin] = []
+var _is_paused: bool = false
 
 @onready var _player: Player = $Player
 @onready var _enemies: Array[Enemy] = [$TopEnemy, $BottomEnemy]
@@ -20,6 +21,7 @@ var _coins: Array[Coin] = []
 @onready var _time_label: Label = $TimeLabel
 @onready var _lives_label: Label = $LivesLabel
 @onready var _end_label: Label = $EndLabel
+@onready var _pause_label: Label = $PauseLabel
 
 
 func _ready() -> void:
@@ -30,8 +32,17 @@ func _ready() -> void:
 	_show_lives()
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key.keycode != KEY_P or not key.pressed or key.echo or _is_over():
+		return
+	_is_paused = not _is_paused
+	_player.set_physics_process(not _is_paused)
+	_pause_label.visible = _is_paused
+
+
 func _physics_process(delta: float) -> void:
-	if _is_over():
+	if _is_paused or _is_over():
 		return
 	_countdown.advance(delta)
 	_lives.advance(delta)
@@ -59,6 +70,7 @@ func hit_player() -> void:
 ## Crea una moneda nueva en lugar de mover la recogida: si reapareciera junto al jugador,
 ## el motor no detectaría un contacto nuevo. Se aplaza porque el motor no permite añadir
 ## áreas mientras avisa de una colisión.
+## También cuenta en pausa: el aviso llega un instante después del contacto y no se repite.
 func _on_coin_collected(coin: Coin) -> void:
 	if _is_over():
 		return
