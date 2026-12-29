@@ -25,3 +25,4 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-18 | La puntuación se ve en la esquina superior izquierda | Confirmada | 2 |
 | R-19 | Los segundos restantes se ven en la esquina superior derecha, redondeados hacia arriba | Confirmada | 3 |
 | R-20 | Al terminar la partida, el jugador se queda quieto, no se recogen más monedas y se ve «Fin» en el centro, con la puntuación visible | Confirmada | 3 |
+| R-21 | Mientras es invulnerable, el jugador parpadea: alterna entre oculto y visible cada 0,1 segundos, empezando por oculto. Al acabar la invulnerabilidad o la partida, queda visible | Confirmada | 4 |
