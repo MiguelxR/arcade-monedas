@@ -14,15 +14,26 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-07 | La partida dura 60 segundos y termina al llegar a 0 | Confirmada | 3 |
 | R-08 | Tras un golpe, el jugador es invulnerable durante 1 segundo | Confirmada | 4 |
 | R-09 | Un enemigo patrulla entre dos puntos y cambia de sentido en cada extremo | Confirmada | 5 |
-| R-10 | Hay 2 enemigos, que se mueven a 40 píxeles por segundo | Por confirmar | 5 |
+| R-10 | Hay 2 enemigos, que se mueven a 40 píxeles por segundo | Confirmada | 5 |
 | R-11 | El récord se guarda solo si la puntuación lo supera; un empate no cuenta | Confirmada | 6 |
-| R-12 | El récord cuenta también si la partida termina por perder las vidas | Por confirmar | 6 |
-| R-13 | En pausa no avanza nada: ni tiempo, ni enemigos, ni invulnerabilidad | Por confirmar | 7 |
+| R-12 | El récord cuenta también si la partida termina por perder las vidas | Confirmada | 6 |
+| R-13 | En pausa no avanza nada: ni tiempo, ni enemigos, ni jugador, ni su invulnerabilidad, ni su parpadeo. Si el parpadeo lo oculta al pausar, no se le ve hasta reanudar | Confirmada | 7 |
 | R-14 | Una moneda especial suma 5 puntos | Confirmada | 8 |
-| R-15 | Una de cada 10 monedas que aparecen es especial | Por confirmar | 8 |
+| R-15 | Exactamente cada décima moneda que aparece es especial; no depende del azar. Las 5 iniciales cuentan, así que la primera especial aparece tras recoger 5 | Confirmada | 8 |
 | R-16 | Cada 15 segundos los enemigos ganan un 10 % de su velocidad inicial | Por confirmar | 9 |
 | R-17 | Una moneda mide 8 × 8 píxeles | Confirmada | 2 |
 | R-18 | La puntuación se ve en la esquina superior izquierda | Confirmada | 2 |
 | R-19 | Los segundos restantes se ven en la esquina superior derecha, redondeados hacia arriba | Confirmada | 3 |
 | R-20 | Al terminar la partida, el jugador se queda quieto, no se recogen más monedas y se ve «Fin» en el centro, con la puntuación visible | Confirmada | 3 |
 | R-21 | Mientras es invulnerable, el jugador parpadea: alterna entre oculto y visible cada 0,1 segundos, empezando por oculto. Al acabar la invulnerabilidad o la partida, queda visible | Confirmada | 4 |
+| R-22 | Un enemigo mide 16 × 16 píxeles y es de color rojo | Confirmada | 5 |
+| R-23 | Los 2 enemigos patrullan en horizontal, con el centro entre x = 40 y x = 280. Uno va por y = 45 y empieza en x = 40; el otro va por y = 135 y empieza en x = 280 | Confirmada | 5 |
+| R-24 | Si el jugador sigue tocando a un enemigo cuando acaba su invulnerabilidad, recibe otro golpe | Confirmada | 5 |
+| R-25 | La tecla P pausa y reanuda la partida. En pausa se ve «Pausa» en el centro. Con la partida terminada, P no hace nada | Confirmada | 7 |
+| R-26 | La moneda especial mide lo mismo que la normal y es de color rosa | Confirmada | 8 |
+| R-27 | Al terminar la partida, los enemigos se detienen | Confirmada | 5 |
+| R-28 | El récord se conserva al cerrar y volver a abrir el juego | Confirmada | 6 |
+| R-29 | El récord se muestra en el menú de inicio, no antes de la issue 10 | Confirmada | 10 |
+| R-30 | Las vidas restantes se ven arriba, en el centro | Confirmada | 5 |
+| R-31 | Las vidas se muestran solo con el número («3»), como la puntuación y el tiempo | Confirmada | 5 |
+| R-32 | Al terminar la partida, las vidas siguen visibles; muestran «0» si se perdieron todas | Confirmada | 5 |
