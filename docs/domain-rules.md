@@ -23,3 +23,5 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-16 | Cada 15 segundos los enemigos ganan un 10 % de su velocidad inicial | Por confirmar | 9 |
 | R-17 | Una moneda mide 8 × 8 píxeles | Confirmada | 2 |
 | R-18 | La puntuación se ve en la esquina superior izquierda | Confirmada | 2 |
+| R-19 | Los segundos restantes se ven en la esquina superior derecha, redondeados hacia arriba | Confirmada | 3 |
+| R-20 | Al terminar la partida, el jugador se queda quieto, no se recogen más monedas y se ve «Fin» en el centro, con la puntuación visible | Confirmada | 3 |

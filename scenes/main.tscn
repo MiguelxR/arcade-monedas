@@ -22,3 +22,18 @@ offset_left = 4.0
 offset_right = 60.0
 offset_bottom = 23.0
 text = "0"
+
+[node name="TimeLabel" type="Label" parent="."]
+offset_left = 260.0
+offset_right = 316.0
+offset_bottom = 23.0
+text = "60"
+horizontal_alignment = 2
+
+[node name="EndLabel" type="Label" parent="."]
+visible = false
+offset_right = 320.0
+offset_bottom = 180.0
+text = "Fin"
+horizontal_alignment = 1
+vertical_alignment = 1
