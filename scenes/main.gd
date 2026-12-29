@@ -11,9 +11,11 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _coins: Array[Coin] = []
 
 @onready var _player: Player = $Player
+@onready var _enemies: Array[Enemy] = [$TopEnemy, $BottomEnemy]
 @onready var _coin_layer: Node2D = $Coins
 @onready var _score_label: Label = $ScoreLabel
 @onready var _time_label: Label = $TimeLabel
+@onready var _lives_label: Label = $LivesLabel
 @onready var _end_label: Label = $EndLabel
 
 
@@ -22,6 +24,7 @@ func _ready() -> void:
 		_spawn_coin()
 	_show_score()
 	_show_time()
+	_show_lives()
 
 
 func _physics_process(delta: float) -> void:
@@ -33,12 +36,18 @@ func _physics_process(delta: float) -> void:
 	_player.visible = _lives.is_player_visible()
 	if _is_over():
 		_end_game()
+		return
+	for enemy: Enemy in _enemies:
+		enemy.advance(delta)
+		if enemy.get_rect().intersects(_player.get_rect()):
+			hit_player()
 
 
 func hit_player() -> void:
 	if _is_over():
 		return
 	_lives.take_hit()
+	_show_lives()
 	_player.visible = _lives.is_player_visible()
 	if _lives.is_game_over():
 		_end_game()
@@ -85,3 +94,7 @@ func _show_score() -> void:
 
 func _show_time() -> void:
 	_time_label.text = str(_countdown.seconds_left())
+
+
+func _show_lives() -> void:
+	_lives_label.text = str(_lives.remaining)
