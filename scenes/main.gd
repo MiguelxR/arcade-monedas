@@ -4,6 +4,9 @@ extends Node2D
 const COIN_SCENE: PackedScene = preload("res://scenes/coin.tscn")
 const COIN_COUNT: int = 5
 
+## Los tests la cambian antes de empezar la partida para no tocar el récord real.
+var high_score_path: String = HighScoreFile.DEFAULT_PATH
+
 var _score: Score = Score.new()
 var _countdown: Countdown = Countdown.new()
 var _lives: PlayerLives = PlayerLives.new()
@@ -86,6 +89,13 @@ func _end_game() -> void:
 	_player.set_physics_process(false)
 	_player.show()
 	_end_label.show()
+	_save_high_score()
+
+
+func _save_high_score() -> void:
+	var high_score: HighScore = HighScore.new(HighScoreFile.read(high_score_path))
+	if high_score.submit(_score.points):
+		HighScoreFile.write(high_score_path, high_score.points)
 
 
 func _show_score() -> void:
