@@ -24,10 +24,10 @@ minutos y sin abrir el código.
 
 Contrasta la fila de la issue en `docs/issues.md` con cada regla que cita y con el código.
 
-- **Pregunta:** para cumplir un criterio falta un dato que el jugador notaría (un valor, una
-  posición, un tamaño), una regla está «Por confirmar» o hay una contradicción. Termina sin
-  abrir la PR y haz todas las preguntas juntas, con la regla afectada y una propuesta para cada
-  una. La respuesta cuenta cuando está en `docs/domain-rules.md` de `main`.
+- **Pregunta:** para cumplir un criterio falta un dato que notaría quien usa el producto
+  (un valor, una posición, un tamaño), una regla está «Por confirmar» o hay una contradicción.
+  Termina sin abrir la PR y haz todas las preguntas juntas, con la regla afectada y una propuesta
+  para cada una. La respuesta cuenta cuando está en `docs/domain-rules.md` de `main`.
 - **Interpretación:** la regla está confirmada, pero deja un caso límite con una lectura
   razonable. Escríbela en «Riesgos y preguntas abiertas» para que el mantenedor la apruebe.
 

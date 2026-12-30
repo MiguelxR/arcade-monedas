@@ -35,16 +35,15 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
 
 ## Tests que demuestran algo
 
+- Sigue también «Probar este proyecto» de `AGENTS.md`, incluido cómo mirar lo que cambia a la vista.
 - Un test cuenta cuando lo has visto fallar, por el motivo esperado, sin el cambio que prueba.
   Si lo reescribes, compruébalo otra vez: ya hubo uno que dejó de detectar su bug.
 - Antes de entregar, `python tools/mutar.py` rompe las líneas que cambian y dice qué roturas no
   detecta ningún test. Añade con `--roturas` (`-h` trae el formato) las de los criterios que las
   automáticas no toquen. Si una no detectada incumple un criterio o una regla, refuerza su test,
-  dentro de los archivos permitidos; si no cambia nada que el jugador note, déjala.
-- En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
-  en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
-- Si cambia algo visible, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira la
-  imagen. Los tests no vieron un texto ilegible.
+  dentro de los archivos permitidos; si no cambia nada que note quien usa el producto, déjala.
+- No escribas en el código casos especiales solo para que pase un test; si un test contradice la
+  especificación, para y dilo.
 
 ## Terminado
 
@@ -52,7 +51,7 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
 - Cada línea del diff contra `origin/main` responde a un criterio o al bug.
 - La PR está abierta contra `main` con la plantilla completa: el último commit de `main` que
   cambió la especificación («vía rápida» si es un bug) y, en «Qué debe probar una persona», pasos
-  concretos para jugar.
+  concretos para probarlo.
 - El CI está en verde, salvo `controles` en la vía rápida, que espera al mantenedor. Si falla,
   corrige la causa: relanzarlo oculta un test inestable.
 
