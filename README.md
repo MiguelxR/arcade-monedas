@@ -11,7 +11,8 @@ De momento contiene solo un jugador que se mueve con las flechas.
        pip install -r requirements-dev.txt
        setx GODOT "C:\ruta\a\Godot_v4.7.2-stable_win64_console.exe"
 
-3. Abre una terminal nueva y ejecuta `python tools/check.py`. Deben salir cuatro `OK`.
+3. Abre una terminal nueva y ejecuta `python tools/check.py`. Todas las comprobaciones deben
+   salir con `OK`.
 4. Abre `project.godot` con Godot y pulsa F5 para jugar.
 
 ## Preparar GitHub
@@ -23,7 +24,8 @@ De momento contiene solo un jugador que se mueve con las flechas.
 5. En Settings > Rules > Rulesets, crea una regla activa para `main`:
    - exigir pull request con 1 aprobación, descartando las aprobaciones antiguas si hay cambios;
    - exigir la revisión de Code Owners;
-   - exigir el check `validar`;
+   - exigir los checks `validar` y `controles`. El segundo solo se ejecuta en las PR y aparece en
+     la lista después de la primera;
    - bloquear force push y borrado.
 6. Añade tu rol de administrador a la lista de excepciones, solo para pull requests. GitHub no
    te deja aprobar tus propias PR, así que sin esto no podrías fusionar las issues 1 a 3.
@@ -33,6 +35,7 @@ De momento contiene solo un jugador que se mueve con las flechas.
 ## Comprobar que los controles funcionan
 
 En una rama, cambia el `140.0` de `tests/unit/test_player_motion.gd` por `141.0` y abre una PR.
-El check `validar` debe fallar. Ciérrala sin fusionar.
+El check `validar` debe fallar. `controles` también: la PR no tiene especificación. Ciérrala sin
+fusionar.
 
 `addons/gut` es GUT 9.7.1, con licencia MIT.

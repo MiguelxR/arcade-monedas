@@ -4,6 +4,8 @@ import os
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import check
 import check_pr
@@ -60,6 +62,33 @@ class UserPathTest(unittest.TestCase):
     def test_accepts_a_path_per_run(self):
         self.assertEqual(self.problems(
             '## `user://` se comparte.\nvar p = "user://a_%d.txt" % OS.get_process_id()'), [])
+
+
+class UserDataTest(unittest.TestCase):
+    """Con Godot de verdad. La carpeta «real» también es temporal: si falla, no toca el récord."""
+
+    SCRIPT = """extends SceneTree
+func _init() -> void:
+	quit()
+	FileAccess.open("user://high_score.txt", FileAccess.WRITE).store_string("1")
+	print("Guardado en ", OS.get_user_data_dir())
+"""
+
+    def test_godot_writes_in_a_folder_that_is_deleted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            for name in ["real", "project"]:
+                (base / name).mkdir()
+            (base / "project/project.godot").write_text("config_version=5\n", encoding="utf-8")
+            (base / "project/save.gd").write_text(self.SCRIPT, encoding="utf-8")
+            real = {"APPDATA": str(base / "real"), "XDG_DATA_HOME": str(base / "real")}
+            with (mock.patch.dict(os.environ, real), mock.patch.object(check, "ROOT", base / "project"),
+                  mock.patch.object(tempfile, "tempdir", folder)):
+                saved = check.run_godot("Guardar", ["-s", "res://save.gd"],
+                                        f"Guardado en {base.as_posix()}")
+            self.assertTrue(saved)
+            self.assertEqual(list((base / "real").iterdir()), [])
+            self.assertEqual({path.name for path in base.iterdir()}, {"real", "project"})
 
 
 class ProjectTest(unittest.TestCase):
