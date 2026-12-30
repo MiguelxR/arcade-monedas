@@ -19,7 +19,7 @@ SPEC = """
 ## Riesgos y preguntas abiertas
 
 1. **Un empate no suma.**
-2. **Un archivo dañado no cuenta.**
+2. **Un nombre repetido vale una vez.**
 
 Riesgo: ninguno.
 """

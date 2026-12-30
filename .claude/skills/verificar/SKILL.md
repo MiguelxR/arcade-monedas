@@ -23,7 +23,7 @@ más de lo que aporta. No corrijas, apruebes, fusiones ni cierres nada, ni subas
 
 El criterio es `specs/<número>/spec.md` de `origin/main`. Una interpretación aprobada, de las
 numeradas en «Riesgos y preguntas abiertas», obliga igual que un criterio, y su frase general manda
-sobre los ejemplos de un criterio: si dice «un archivo dañado», vale para cualquiera.
+sobre los ejemplos de un criterio.
 
 En la vía rápida, el criterio es el test que reproduce el bug: falla con el código de la base y
 espera lo que dice una regla confirmada. Lo que afirman la descripción y los comentarios de la PR se
