@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,7 +45,7 @@ def logic_problems(sources: dict[str, str]) -> list[str]:
 
 
 def user_path_problems(sources: dict[str, str]) -> list[str]:
-    """Los tests no usan la ruta real de user://: cada ejecución necesita la suya."""
+    """Los tests no nombran la ruta real de user://: quien ejecuta GUT sin check.py la usaría."""
     problems = []
     for path, text in sources.items():
         texts = [match[1] or "" for match in TEXT_OR_COMMENT.finditer(text)]
@@ -78,12 +79,13 @@ def report(name: str, problems: list[str]) -> bool:
     return not problems
 
 
-def run(name: str, command: list[str], must_contain: str = "") -> bool:
+def run(name: str, command: list[str], must_contain: str = "",
+        env: dict[str, str] | None = None) -> bool:
     """Ejecuta un paso y muestra su salida solo si falla."""
     try:
         result = subprocess.run(
             command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", timeout=300,
+            text=True, encoding="utf-8", errors="replace", timeout=300, env=env,
         )
     except FileNotFoundError:
         print(f"FALLA  {name}: no se encuentra {command[0]}")
@@ -103,13 +105,23 @@ def run(name: str, command: list[str], must_contain: str = "") -> bool:
     return passed
 
 
+def find_godot() -> str | None:
+    return os.environ.get("GODOT") or shutil.which("godot")
+
+
+def run_godot(name: str, arguments: list[str], must_contain: str = "") -> bool:
+    """Ejecuta Godot con un user:// temporal: el real guarda el récord de quien juega en este PC."""
+    with tempfile.TemporaryDirectory() as data:
+        # Godot busca user:// en APPDATA (Windows) o en XDG_DATA_HOME (Linux).
+        env = os.environ | {"APPDATA": data, "XDG_DATA_HOME": data}
+        return run(name, [find_godot(), "--headless", "--path", ".", *arguments], must_contain, env)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    godot = os.environ.get("GODOT") or shutil.which("godot")
-    if not godot:
+    if not find_godot():
         print("No se encuentra Godot. Define la variable GODOT con la ruta del ejecutable.")
         return 1
-    engine = [godot, "--headless", "--path", "."]
     results = [
         run("Tests de los controles", [sys.executable, "-m", "unittest", "discover", "-s", "tools"]),
         report("logic/ sin nodos, entrada ni archivos", logic_problems(read_scripts("logic"))),
@@ -117,8 +129,8 @@ def main() -> int:
         report("project.godot sin cabecera del editor", project_problems(staged("project.godot"))),
         run("Formato", ["gdformat", "--check", *SOURCES]),
         run("Lint", ["gdlint", *SOURCES]),
-        run("Importación", [*engine, "--import"]),
-        run("Tests", [*engine, "-s", "res://addons/gut/gut_cmdln.gd"], "All tests passed"),
+        run_godot("Importación", ["--import"]),
+        run_godot("Tests", ["-s", "res://addons/gut/gut_cmdln.gd"], "All tests passed"),
     ]
     return 0 if all(results) else 1
 
