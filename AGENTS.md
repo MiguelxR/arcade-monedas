@@ -20,6 +20,16 @@ hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en v
 - `docs/domain-rules.md`: reglas del juego. Es la fuente de verdad.
 - `specs/<issue>/spec.md`: especificaciones aprobadas.
 
+## Probar este proyecto
+
+- Godot puede terminar con código 0 aunque un script no compile o falle: comprueba también que la
+  salida no tenga errores. `check.py`, `capturar.py` y `mutar.py` ya lo hacen.
+- En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
+  en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
+- El comportamiento se prueba en la escena, con fotogramas de 1/60 s.
+- Si cambia algo visible, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira la
+  imagen. Los tests no vieron un texto ilegible.
+
 ## Límites
 
 - Las reglas del juego las decide el mantenedor. Si falta una, está marcada como

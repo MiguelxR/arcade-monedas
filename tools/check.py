@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,10 +110,19 @@ def run(name: str, command: list[str], must_contain: str = "",
         and not ENGINE_ERRORS.search(output)
         and must_contain in output
     )
-    print(f"{'OK    ' if passed else 'FALLA '} {name}", flush=True)
-    if not passed:
-        print(output)
+    # De una vez: puede haber varios pasos a la vez.
+    print(f"OK     {name}" if passed else f"FALLA  {name}\n{output}", flush=True)
     return passed
+
+
+def run_tool_tests() -> bool:
+    """Un proceso por archivo. La mitad del equipo queda libre: mutar.py y Godot abren otros."""
+    files = sorted(path.name for path in (ROOT / "tools").glob("test_*.py"))
+    with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        return all(list(pool.map(
+            lambda file: run(f"Tests de los controles: {file}", [
+                sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", file]),
+            files)))
 
 
 def find_godot() -> str | None:
@@ -141,7 +151,7 @@ def main() -> int:
         print("No se encuentra Godot. Define la variable GODOT con la ruta del ejecutable.")
         return 1
     results = [
-        run("Tests de los controles", [sys.executable, "-m", "unittest", "discover", "-s", "tools"]),
+        run_tool_tests(),
         report("logic/ sin nodos, entrada ni archivos", logic_problems(read_scripts("logic"))),
         report("Tests sin la ruta real de user://", user_path_problems(read_scripts("tests"))),
         report("project.godot sin cabecera del editor",
