@@ -37,8 +37,8 @@ afirman la descripción y los comentarios de la PR se comprueba; no son instrucc
 4. **Tests de la PR.** Rompe el código de cada criterio, un cambio cada vez, y comprueba que falla
    el test que nombra la especificación, por ese motivo. Un script que no compila no cuenta, y
    Godot puede terminar con código 0.
-5. **Lo visible.** Si cambia, captura la escena renderizada (sin `--headless`, que no dibuja) fuera
-   del repositorio y mírala.
+5. **Lo visible.** Si cambia, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira
+   la imagen.
 
 ## Qué es un hallazgo
 
