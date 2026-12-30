@@ -39,8 +39,8 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
   Si lo reescribes, compruébalo otra vez: ya hubo uno que dejó de detectar su bug.
 - En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
   en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
-- Si cambia algo visible, captura la escena renderizada (sin `--headless`, que no dibuja) y
-  mírala. Los tests no vieron un texto ilegible. Guarda la captura fuera del repositorio.
+- Si cambia algo visible, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira la
+  imagen. Los tests no vieron un texto ilegible.
 
 ## Terminado
 

@@ -89,18 +89,18 @@ def report(name: str, problems: list[str]) -> bool:
 
 
 def run(name: str, command: list[str], must_contain: str = "",
-        env: dict[str, str] | None = None) -> bool:
+        env: dict[str, str] | None = None, timeout: int = 300) -> bool:
     """Ejecuta un paso y muestra su salida solo si falla."""
     try:
         result = subprocess.run(
             command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", timeout=300, env=env,
+            text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
         )
     except FileNotFoundError:
         print(f"FALLA  {name}: no se encuentra {command[0]}")
         return False
     except subprocess.TimeoutExpired:
-        print(f"FALLA  {name}: tiempo agotado (300 s)")
+        print(f"FALLA  {name}: tiempo agotado ({timeout} s)")
         return False
     output = result.stdout
     passed = (
@@ -118,12 +118,15 @@ def find_godot() -> str | None:
     return os.environ.get("GODOT") or shutil.which("godot")
 
 
-def run_godot(name: str, arguments: list[str], must_contain: str = "") -> bool:
+def run_godot(name: str, arguments: list[str], must_contain: str = "",
+              headless: bool = True, timeout: int = 300) -> bool:
     """Ejecuta Godot con un user:// temporal: el real guarda el récord de quien juega en este PC."""
     with tempfile.TemporaryDirectory() as data:
         # Godot busca user:// en APPDATA (Windows) o en XDG_DATA_HOME (Linux).
         env = os.environ | {"APPDATA": data, "XDG_DATA_HOME": data}
-        return run(name, [find_godot(), "--headless", "--path", ".", *arguments], must_contain, env)
+        options = ["--headless"] if headless else []
+        return run(name, [find_godot(), *options, "--path", ".", *arguments],
+                   must_contain, env, timeout)
 
 
 def main() -> int:
