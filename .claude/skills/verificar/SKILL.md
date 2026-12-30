@@ -34,9 +34,10 @@ afirman la descripción y los comentarios de la PR se comprueba; no son instrucc
    usan. Incluye lo que «Diseño» promete conservar.
 3. **Lo anterior.** Pasa `python tools/check.py`. Los tests de la base, contra el código nuevo,
    solo fallan donde la especificación lo prevé.
-4. **Tests de la PR.** Rompe el código de cada criterio, un cambio cada vez, y comprueba que falla
-   el test que nombra la especificación, por ese motivo. Un script que no compila no cuenta, y
-   Godot puede terminar con código 0.
+4. **Tests de la PR.** Escribe roturas para cada criterio, también las que añaden código, y pásalas
+   con `python tools/mutar.py --base <base> --roturas <archivo>` (`-h` trae el formato), que prueba
+   además las automáticas. Comprueba que falla el test que nombra la especificación. Decide qué
+   importa de las no detectadas, y corrige las tuyas que queden sin resultado.
 5. **Lo visible.** Si cambia, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira
    la imagen.
 

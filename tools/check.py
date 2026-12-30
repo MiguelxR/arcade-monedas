@@ -4,6 +4,7 @@ Uso: python tools/check.py
 Godot se busca en la variable GODOT y después como "godot" en el PATH.
 """
 
+import contextlib
 import os
 import re
 import shutil
@@ -118,12 +119,17 @@ def find_godot() -> str | None:
     return os.environ.get("GODOT") or shutil.which("godot")
 
 
-def run_godot(name: str, arguments: list[str], must_contain: str = "",
-              headless: bool = True, timeout: int = 300) -> bool:
-    """Ejecuta Godot con un user:// temporal: el real guarda el récord de quien juega en este PC."""
+@contextlib.contextmanager
+def temporary_user_data():
+    """Entorno con un user:// temporal: el real guarda el récord de quien juega en este PC."""
     with tempfile.TemporaryDirectory() as data:
         # Godot busca user:// en APPDATA (Windows) o en XDG_DATA_HOME (Linux).
-        env = os.environ | {"APPDATA": data, "XDG_DATA_HOME": data}
+        yield os.environ | {"APPDATA": data, "XDG_DATA_HOME": data}
+
+
+def run_godot(name: str, arguments: list[str], must_contain: str = "",
+              headless: bool = True, timeout: int = 300) -> bool:
+    with temporary_user_data() as env:
         options = ["--headless"] if headless else []
         return run(name, [find_godot(), *options, "--path", ".", *arguments],
                    must_contain, env, timeout)

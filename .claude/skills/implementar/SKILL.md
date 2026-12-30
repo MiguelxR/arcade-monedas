@@ -37,6 +37,10 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
 
 - Un test cuenta cuando lo has visto fallar, por el motivo esperado, sin el cambio que prueba.
   Si lo reescribes, compruébalo otra vez: ya hubo uno que dejó de detectar su bug.
+- Antes de entregar, `python tools/mutar.py` rompe las líneas que cambian y dice qué roturas no
+  detecta ningún test. Añade con `--roturas` (`-h` trae el formato) las de los criterios que las
+  automáticas no toquen. Si una no detectada incumple un criterio o una regla, refuerza su test,
+  dentro de los archivos permitidos; si no cambia nada que el jugador note, déjala.
 - En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
   en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
 - Si cambia algo visible, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira la
