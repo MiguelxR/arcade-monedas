@@ -97,6 +97,51 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(check.project_problems("config_version=5\n"), [])
 
 
+class UidTest(unittest.TestCase):
+    def test_accepts_pairs(self):
+        self.assertEqual(check.uid_problems({"a.gd", "a.gd.uid", "a.tscn"}), [])
+
+    def test_rejects_a_script_without_uid(self):
+        self.assertIn("falta a.gd.uid", "".join(check.uid_problems({"a.gd"})))
+
+    def test_rejects_a_loose_uid(self):
+        self.assertIn("a.gd.uid no tiene script", "".join(check.uid_problems({"a.gd.uid"})))
+
+
+class TestFunctionsTest(unittest.TestCase):
+    """Qué cuenta como cambiar un test existente."""
+
+    BASE = ("const LIMIT := 1\n\n\nfunc test_a(\n\tn = 1,\n) -> void:\n\tvar s := \"#1\"\n\n"
+            "\tassert_eq(n, 1)\n\n\nfunc test_b() -> void:\n\tassert_true(true)\n")
+
+    def changed(self, after: str, spec: str = "") -> str:
+        return "\n".join(check_pr.changed_tests(
+            check_pr.test_functions(self.BASE), check_pr.test_functions(after), spec))
+
+    def test_accepts_moving_adding_comments_and_helpers(self):
+        start = self.BASE.index("func test_b")
+        moved = self.BASE[start:] + "\n\nfunc test_c() -> void:\n\tpass\n\n\n" + self.BASE[:start]
+        for after in [moved, self.BASE.replace("\tassert_eq", "# Nota\n\tassert_eq"),
+                      self.BASE.replace("LIMIT := 1", "LIMIT := 2")]:
+            with self.subTest(after):
+                self.assertEqual(self.changed(after), "")
+
+    def test_rejects_changing_or_disabling_a_test(self):
+        for after in [self.BASE.replace("(n, 1)", "(n, n)"), self.BASE.replace("#1", "#2"),
+                      self.BASE.replace("\tassert_eq(n, 1)\n", ""),
+                      self.BASE.replace("\tassert_eq", "\t# assert_eq"),
+                      self.BASE.replace("func test_a", "func skip_test_a"),
+                      '"""\n' + self.BASE.replace("func test_b", '"""\nfunc test_b')]:
+            with self.subTest(after):
+                self.assertIn("test_a ya existía", self.changed(after))
+                self.assertNotIn("test_b", self.changed(after))
+
+    def test_accepts_a_change_named_in_the_spec(self):
+        after = self.BASE.replace("(n, 1)", "(n, 2)")
+        self.assertEqual(self.changed(after, "- `test_a` espera 2."), "")
+        self.assertIn("test_a", self.changed(after, "- `test_a_b` y `test_a.gd`"))
+
+
 class ExceptionTest(unittest.TestCase):
     REVIEW = {"author": {"login": "MiguelxR"}, "state": "APPROVED", "commit": {"oid": "abc"},
               "includesCreatedEdit": False, "body": "Sin especificación: son reglas."}
@@ -124,9 +169,13 @@ class PullRequestTest(unittest.TestCase):
         self.commit({"specs/2/spec.md": SPEC, "scenes/player.gd": "extends Area2D\n" * 9})
         self.git("checkout", "-q", "-b", "pr")
 
-    def git(self, *arguments: str) -> None:
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c",
-                        "core.autocrlf=false", *arguments], check=True, capture_output=True)
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false",
+             *arguments], check=True, capture_output=True, encoding="utf-8").stdout
+
+    def last_commit(self, *arguments: str) -> str:
+        return self.git("log", "-1", "--format=%H", *arguments).strip()
 
     def commit(self, files: dict[str, str]) -> None:
         for path, text in files.items():
@@ -136,8 +185,10 @@ class PullRequestTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "x")
 
-    def problems(self, issue: str = "2. Puntos") -> str:
-        pull = {"body": f"**Issue:** {issue}\n", "reviews": []}
+    def problems(self, issue: str = "2. Puntos", cited: str = "") -> str:
+        cited = cited or self.last_commit("main", "specs/2/spec.md")
+        pull = {"body": f"**Issue:** {issue}\r\n**Especificación (commit):** `{cited}` (`a.md`)\r\n",
+                "reviews": []}
         return "\n".join(check_pr.check(pull, "pr", "main")[1])
 
     CODE = {"logic/score.gd": "", "logic/score.gd.uid": ""}
@@ -190,6 +241,41 @@ class PullRequestTest(unittest.TestCase):
         self.commit({"specs/3/spec.md": "| C-1 | Suma 1 | R-05 | A mano |\n"})
         self.assertIn("Archivos que se pueden tocar", self.problems())
         self.assertIn("C-1 no nombra su test", self.problems())
+
+    def test_spec_cannot_allow_the_controls(self):
+        for path in [".github/CODEOWNERS", "tools/check.py", "addons/gut/gut.gd",
+                     ".claude/skills/verificar/SKILL.md", "AGENTS.md"]:
+            with self.subTest(path):
+                self.commit({"specs/3/spec.md": SPEC.replace("logic/score.gd", path)})
+                self.assertIn(f"{path} valida tu trabajo", self.problems())
+
+    def test_code_must_cite_the_latest_spec_commit(self):
+        old = self.last_commit("main")
+        self.git("checkout", "-q", "main")
+        self.commit({"specs/2/spec.md": SPEC + "\nCorregida.\n"})
+        latest = self.last_commit("main")
+        self.commit({"docs/a.md": "Otro cambio posterior."})
+        self.git("checkout", "-q", "pr")
+        self.commit(self.CODE | self.TESTS)
+        self.assertNotIn("no cita", self.problems(cited=latest))
+        for cited in [old, latest[:7], "pendiente"]:
+            with self.subTest(cited):
+                self.assertIn(f"pon {latest}", self.problems(cited=cited))
+
+    def test_existing_tests_are_compared_with_the_common_commit(self):
+        path = "tests/unit/test_player.gd"
+        self.git("checkout", "-q", "main")
+        self.commit({path: "func test_old() -> void:\n\tpass\n"})
+        self.git("checkout", "-q", "-B", "pr")
+        self.commit(self.CODE | self.TESTS)
+        self.git("checkout", "-q", "main")
+        self.commit({path: "func test_old() -> void:\n\tassert_true(true)\n"})
+        self.assertNotIn("test_old", self.problems())
+        self.git("checkout", "-q", "pr")
+        # GUT no ejecuta los archivos que no empiezan por test_.
+        self.git("mv", path, "tests/unit/player.gd")
+        self.git("commit", "-q", "-m", "x")
+        self.assertIn("test_old ya existía", self.problems())
 
     def test_without_issue_the_maintainer_decides(self):
         self.commit(self.CODE)

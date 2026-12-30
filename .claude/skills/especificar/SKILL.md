@@ -40,7 +40,8 @@ Para también si la issue necesita código de otra que aún no está en `main`.
 - Los archivos que se pueden tocar son una lista cerrada, tests incluidos. Es el límite que
   tendrá quien implemente, y el CI la lee: conserva el formato de la plantilla, con una ruta
   entre comillas invertidas al principio de cada línea.
-- Los tests existentes que dejarán de ser válidos figuran con su nombre y el motivo. Búscalos:
+- Los tests existentes que dejarán de ser válidos figuran con su nombre, entre comillas
+  invertidas, y el motivo: el CI rechaza después cualquier cambio en los demás. Búscalos:
   un cambio de regla suele romper tests de issues anteriores.
 - «Diseño» explica dónde vive la regla y quién la usa, sin adelantar el código.
 - «Fuera de alcance» nombra lo que alguien podría esperar de esta issue y no llegará con ella.
