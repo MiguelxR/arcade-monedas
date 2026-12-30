@@ -11,3 +11,12 @@ func test_each_coin_adds_one_point() -> void:
 	assert_eq(score.points, 1)
 	score.add_coin()
 	assert_eq(score.points, 2)
+
+
+func test_a_special_coin_adds_five_points() -> void:
+	var score: Score = Score.new()
+	score.add_coin()
+	score.add_special_coin()
+	assert_eq(score.points, 6)
+	score.add_coin()
+	assert_eq(score.points, 7)
