@@ -12,6 +12,7 @@ var _countdown: Countdown = Countdown.new()
 var _lives: PlayerLives = PlayerLives.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _coins: Array[Coin] = []
+var _coin_sequence: CoinSequence = CoinSequence.new()
 var _is_paused: bool = false
 
 @onready var _player: Player = $Player
@@ -74,7 +75,10 @@ func hit_player() -> void:
 func _on_coin_collected(coin: Coin) -> void:
 	if _is_over():
 		return
-	_score.add_coin()
+	if coin.is_special:
+		_score.add_special_coin()
+	else:
+		_score.add_coin()
 	_show_score()
 	_coins.erase(coin)
 	coin.queue_free()
@@ -87,6 +91,7 @@ func _spawn_coin() -> void:
 		occupied.append(other.get_rect())
 	var rect: Rect2 = CoinPlacement.random_free_rect(_rng, get_viewport_rect(), Coin.SIZE, occupied)
 	var coin: Coin = COIN_SCENE.instantiate()
+	coin.is_special = _coin_sequence.next_is_special()
 	coin.position = rect.get_center()
 	coin.collected.connect(_on_coin_collected)
 	_coins.append(coin)
