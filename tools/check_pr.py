@@ -9,11 +9,16 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
+
+from check import TEXT_OR_COMMENT
 
 REPO = "MiguelxR/arcade-monedas"
 MAINTAINER = "MiguelxR"
 # El mantenedor aprueba la PR con este texto al principio de su revisión.
 EXCEPTION = "sin especificación"
+# Lo que valida el trabajo del agente. Solo cambia en una PR sin especificación.
+PROTECTED = (".github/", "tools/", "addons/", ".claude/", "AGENTS.md")
 
 
 def allowed_files(spec: str) -> set[str]:
@@ -30,11 +35,43 @@ def criteria_tests(spec: str) -> dict[str, list[str]]:
 
 def spec_problems(spec: str) -> list[str]:
     """Una especificación ilegible para este control bloquearía después su PR de código."""
-    problems = [] if allowed_files(spec) else ["no hay lista «Archivos que se pueden tocar:»"]
+    allowed = allowed_files(spec)
+    problems = [] if allowed else ["no hay lista «Archivos que se pueden tocar:»"]
+    problems += [f"{file} valida tu trabajo: quítalo de la lista; ese cambio va en otra PR, sin "
+                 "especificación" for file in sorted(allowed) if file.startswith(PROTECTED)]
     tests = criteria_tests(spec)
     if not tests:
         problems.append("no hay criterios C-N")
     return problems + [f"{name} no nombra su test" for name, found in tests.items() if not found]
+
+
+def test_functions(source: str) -> Counter[str]:
+    """Código de cada función test_*, sin comentarios ni líneas vacías."""
+    # Un test metido en un texto no se ejecuta: en una sola línea, no parece una función.
+    code = TEXT_OR_COMMENT.sub(lambda match: (match[1] or "").replace("\n", "\\n"), source)
+    code = "\n".join(line.rstrip() for line in code.split("\n") if line.strip())
+    # Una función acaba en la siguiente línea sin sangría que no cierre un paréntesis.
+    return Counter(re.findall(r"^func test_.*(?:\n[\s)\]}].*)*", code, re.MULTILINE))
+
+
+def test_names(functions: Counter[str]) -> set[str]:
+    return {re.match(r"func (\w+)", function)[1] for function in functions}
+
+
+def changed_tests(before: Counter[str], after: Counter[str], spec: str) -> list[str]:
+    """Tests existentes que cambian o desaparecen. Da igual en qué archivo estén."""
+    named = set(re.findall(r"`(test_\w+)`", spec))
+    return [f"{name} ya existía y cambia o desaparece sin que la especificación lo nombre: déjalo "
+            "como estaba o pide que se corrija la especificación"
+            for name in sorted(test_names(before - after) - named)]
+
+
+def citation_problems(body: str, path: str, latest: str) -> list[str]:
+    cited = re.search(r"^\*\*Especificación \(commit\):\*\* `?(\w+)", body, re.MULTILINE)
+    if cited and cited[1] == latest:
+        return []
+    return [f"la PR no cita el último commit de {path}: comprueba que cumple esa versión, pon "
+            f"{latest} en «Especificación (commit):» y relanza este control"]
 
 
 def code_problems(files: list[str], spec: str, tests: set[str]) -> list[str]:
@@ -61,6 +98,12 @@ def git(*arguments: str, missing_ok: bool = False) -> str:
     return result.stdout
 
 
+def tests_at(commit: str) -> Counter[str]:
+    """Los tests de los archivos que ejecuta GUT, según .gutconfig.json."""
+    return test_functions(git("grep", "-h", "", commit, "--",
+                              ":(glob)tests/**/test_*.gd", missing_ok=True))
+
+
 def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     """Devuelve el tipo de PR y sus problemas."""
     # Sin --no-renames, mover un archivo ocultaría la ruta de origen.
@@ -77,8 +120,13 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
         if not spec:
             return kind, [f"{path} no está en main; si la PR no implementa la issue, quita su "
                           "número de «Issue:» y decide el mantenedor"]
-        found = git("grep", "-h", "^func test_", commit, "--", "tests/*.gd", missing_ok=True)
-        return kind, code_problems(files, spec, set(re.findall(r"^func (\w+)", found, re.MULTILINE)))
+        # El punto común: la PR no responde de los tests que otra cambió después en main.
+        before = tests_at(git("merge-base", base, commit).strip())
+        after = tests_at(commit)
+        latest = git("log", "-1", "--format=%H", base, "--", path).strip()
+        return kind, (citation_problems(pull["body"], path, latest)
+                      + code_problems(files, spec, test_names(after))
+                      + changed_tests(before, after, spec))
 
     if maintainer_exception(pull["reviews"], commit):
         return "sin especificación, aceptada por el mantenedor", []

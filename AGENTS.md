@@ -24,8 +24,7 @@ hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en v
 
 - Las reglas del juego las decide el mantenedor. Si falta una, está marcada como
   «Por confirmar» o se contradice con la tarea, pregunta en lugar de elegir un valor.
-- Si un test existente falla, corrige el código. Cambia el test solo si la especificación
-  cambia ese comportamiento, y dilo en la PR.
+- Si un test existente falla, corrige el código, no el test, salvo que la especificación lo nombre.
 - `.github/`, `tools/`, `addons/` y la configuración de avisos de `project.godot` quedan
   fuera de las tareas del juego: son los controles que validan tu trabajo.
 - `assets/` contiene arte hecho a mano. Usa `ColorRect` como marcador si falta un sprite.
@@ -33,7 +32,6 @@ hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en v
   si ejecutas Godot de otra forma, define antes `APPDATA` (en Linux, `XDG_DATA_HOME`) con una tuya.
 - Un test que termina una partida con puntos cambia antes la ruta del récord: GUT desde el editor
   escribe en la real, y `check.py` no detecta ese descuido.
-- Incluye en el commit los archivos `.uid` que genera Godot; `.godot/` no.
 
 Si algo te impide terminar (una herramienta, un permiso, una regla ausente), explícalo en la
 issue o la PR en lugar de rodearlo.

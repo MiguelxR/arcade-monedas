@@ -23,9 +23,7 @@ Objetivo: una PR de código que hace exactamente lo aprobado y se acepta a la pr
 ## Qué está aprobado
 
 **Con un número de issue**, solo vale `specs/<número>/spec.md` tal como está en `origin/main`.
-Si no existe o tiene preguntas sin responder, para y dilo. Cita su commit en la PR:
-
-    git log -1 --format=%H origin/main -- specs/<número>/spec.md
+Si no existe o tiene preguntas sin responder, para y dilo.
 
 - Un detalle técnico distinto de lo previsto va en «Desviaciones» de la PR. Si hace falta
   cambiar un criterio, el comportamiento u otro archivo, para y explica qué debe cambiar antes
@@ -48,8 +46,9 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
 
 - `python tools/check.py` pasa.
 - Cada línea del diff contra `origin/main` responde a un criterio o al bug.
-- La PR está abierta contra `main` con la plantilla completa: el commit de la especificación
-  («vía rápida» si es un bug) y, en «Qué debe probar una persona», pasos concretos para jugar.
+- La PR está abierta contra `main` con la plantilla completa: el último commit de `main` que
+  cambió la especificación («vía rápida» si es un bug) y, en «Qué debe probar una persona», pasos
+  concretos para jugar.
 - El CI está en verde, salvo `controles` en la vía rápida, que espera al mantenedor. Si falla,
   corrige la causa: relanzarlo oculta un test inestable.
 

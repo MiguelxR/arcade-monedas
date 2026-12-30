@@ -61,14 +61,23 @@ def project_problems(project: str) -> list[str]:
     return ["project.godot tiene la cabecera del editor"] if project.startswith(";") else []
 
 
+def uid_problems(files: set[str]) -> list[str]:
+    """Godot identifica cada script por su .uid: si falta, cada equipo genera uno distinto."""
+    missing = [f"falta {file}.uid: lo crea Godot en el paso «Importación»; añádelo con git add"
+               for file in files if file.endswith(".gd") and f"{file}.uid" not in files]
+    loose = [f"{file} no tiene script: muévelo con él o bórralo, y repite git add"
+             for file in files if file.endswith(".uid") and file.removesuffix(".uid") not in files]
+    return sorted(missing + loose)
+
+
 def read_scripts(folder: str) -> dict[str, str]:
     return {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8")
             for path in sorted((ROOT / folder).rglob("*.gd"))}
 
 
-def staged(path: str) -> str:
-    """Contenido que se subiría. El editor puede cambiar la copia de trabajo sin consecuencias."""
-    return subprocess.run(["git", "show", f":{path}"], cwd=ROOT, check=True,
+def staged(*arguments: str) -> str:
+    """Lee con git lo que se subiría. La copia de trabajo puede ser distinta."""
+    return subprocess.run(["git", *arguments], cwd=ROOT, check=True,
                           stdout=subprocess.PIPE, encoding="utf-8").stdout
 
 
@@ -126,7 +135,10 @@ def main() -> int:
         run("Tests de los controles", [sys.executable, "-m", "unittest", "discover", "-s", "tools"]),
         report("logic/ sin nodos, entrada ni archivos", logic_problems(read_scripts("logic"))),
         report("Tests sin la ruta real de user://", user_path_problems(read_scripts("tests"))),
-        report("project.godot sin cabecera del editor", project_problems(staged("project.godot"))),
+        report("project.godot sin cabecera del editor",
+               project_problems(staged("show", ":project.godot"))),
+        report("Cada script con su .uid", uid_problems(
+            set(staged("ls-files", "-z", "--", *SOURCES).split("\0")[:-1]))),
         run("Formato", ["gdformat", "--check", *SOURCES]),
         run("Lint", ["gdlint", *SOURCES]),
         run_godot("Importación", ["--import"]),
