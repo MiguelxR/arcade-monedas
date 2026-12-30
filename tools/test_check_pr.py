@@ -26,6 +26,17 @@ Archivos que se pueden tocar:
 ## Fuera de alcance
 
 - `codigo/otro.x`
+
+## Riesgos y preguntas abiertas
+
+Al fusionar se aprueban estas interpretaciones:
+
+1. **Un empate no suma** (C-1). Dura
+   2 s:
+   - como el resto.
+2. **Sin puntos se parte de 0.**
+
+Riesgo: ninguno.
 """
 
 
@@ -160,6 +171,19 @@ class PullRequestTest(ProcessCase):
         self.commit({"specs/3/spec.md": "| C-1 | Suma 1 | R-05 | A mano |\n"})
         self.assertIn("Archivos que se pueden tocar", self.problems())
         self.assertIn("C-1 no nombra su test", self.problems())
+
+    def test_spec_with_an_interpretation_that_nobody_would_check_fails(self):
+        second = "2. **Sin puntos se parte de 0.**"
+        for before, after, problem in [
+                (second, "- **Sin puntos.**", "interpretación sin numerar: «- **Sin puntos.**»"),
+                (second, "\n**Sin puntos.**", "interpretación sin numerar: «**Sin puntos.**»"),
+                (second, "\nInterpretación: sin puntos.", "interpretación sin numerar: «Interp"),
+                (second, "1. **Sin puntos.**", "I-1 está repetido"),
+                ("| C-2 |", "| C-1 |", "C-1 está repetido"),
+                ("## Riesgos y preguntas abiertas", "## Notas", "no hay sección")]:
+            with self.subTest(after):
+                self.commit({"specs/3/spec.md": SPEC.replace(before, after)})
+                self.assertIn(problem, self.problems())
 
     def test_spec_cannot_allow_the_controls(self):
         for path in ["controles/a.x", "NORMAS.md"]:

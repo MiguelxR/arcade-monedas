@@ -32,6 +32,36 @@ def criteria_tests(spec: str) -> dict[str, list[str]]:
     return {criterion: tecnologia.cited_tests(cell) for criterion, cell in rows}
 
 
+def issue_number(body: str) -> str | None:
+    """Issue que cita la descripción de una PR. En la vía rápida no hay."""
+    found = re.match(r"\*\*Issue:\*\* (\d+)\.", body)
+    return found[1] if found else None
+
+
+def interpretations(spec: str) -> str:
+    """La sección donde están las interpretaciones que se aprueban al fusionar."""
+    return spec.partition("\n## Riesgos y preguntas abiertas\n")[2].partition("\n## ")[0]
+
+
+def identifiers(spec: str) -> list[str]:
+    """Lo que obliga: los criterios, C-N, y las interpretaciones numeradas, I-N."""
+    numbers = re.findall(r"^ {0,2}(\d+)[.)] ", interpretations(spec), re.MULTILINE)
+    return (re.findall(r"^\| (C-\d+) \|", spec, re.MULTILINE)
+            + [f"I-{int(number)}" for number in numbers])
+
+
+def identifier_problems(spec: str) -> list[str]:
+    """Lo que veredicto.py no vería, y nadie tendría que comprobar."""
+    section = interpretations(spec)
+    problems = [] if section else ["no hay sección «## Riesgos y preguntas abiertas»"]
+    # Una lista sin números o un párrafo que empieza en negrita, como las numeradas.
+    problems += [f"interpretación sin numerar: «{line.strip()}»; si es un riesgo, escríbelo en un "
+                 "párrafo que empiece por «Riesgo:»"
+                 for line in re.findall(r"^ {0,2}(?:[-*+] |\*\*|Interpretación).*", section, re.MULTILINE)]
+    return problems + [f"{name} está repetido"
+                       for name, count in Counter(identifiers(spec)).items() if count > 1]
+
+
 def spec_problems(spec: str) -> list[str]:
     """Una especificación ilegible para este control bloquearía después su PR de código."""
     allowed = allowed_files(spec)
@@ -42,7 +72,8 @@ def spec_problems(spec: str) -> list[str]:
     tests = criteria_tests(spec)
     if not tests:
         problems.append("no hay criterios C-N")
-    return problems + [f"{name} no nombra su test" for name, found in tests.items() if not found]
+    problems += [f"{name} no nombra su test" for name, found in tests.items() if not found]
+    return problems + identifier_problems(spec)
 
 
 def changed_tests(before: Counter[tuple[str, str]], after: Counter[tuple[str, str]],
@@ -106,10 +137,10 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     if len(files) == 1 and re.fullmatch(r"specs/\d+/spec\.md", files[0]):
         return "especificación", spec_problems(git("show", f"{commit}:{files[0]}", missing_ok=True))
 
-    issue = re.match(r"\*\*Issue:\*\* (\d+)\.", pull["body"])
+    issue = issue_number(pull["body"])
     if issue:
-        path = f"specs/{issue[1]}/spec.md"
-        kind = f"código de la issue {issue[1]}"
+        path = f"specs/{issue}/spec.md"
+        kind = f"código de la issue {issue}"
         spec = git("show", f"{base}:{path}", missing_ok=True)
         if not spec:
             return kind, [f"{path} no está en main; si la PR no implementa la issue, quita su "

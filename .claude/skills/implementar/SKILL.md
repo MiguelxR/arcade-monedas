@@ -23,7 +23,8 @@ Objetivo: una PR de código que hace exactamente lo aprobado y se acepta a la pr
 ## Qué está aprobado
 
 **Con un número de issue**, solo vale `specs/<número>/spec.md` tal como está en `origin/main`.
-Si no existe o tiene preguntas sin responder, para y dilo.
+Si no existe o tiene preguntas sin responder, para y dilo. Sus interpretaciones numeradas obligan
+igual que los criterios, y su frase general manda sobre los ejemplos de un criterio.
 
 - Un detalle técnico distinto de lo previsto va en «Desviaciones» de la PR. Si hace falta
   cambiar un criterio, el comportamiento u otro archivo, para y explica qué debe cambiar antes
