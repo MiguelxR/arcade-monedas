@@ -30,7 +30,8 @@ MAINTAINABILITY = {
            "tiempo o velocidad no va en scenes/, que solo conecta nodos con logic/.",
     "M-4": "Una función que solo llaman los tests pasa calidad.py.",
     "M-5": "En _process y _physics_process, calidad.py no ve lo que se crea dentro de un if ni los "
-           "bucles sobre listas que crecen. Un nodo que se quita necesita queue_free().",
+           "bucles sobre listas que crecen; rendimiento.py, solo lo que ocurre en sus partidas. Un nodo "
+           "que se quita necesita queue_free().",
 }
 
 

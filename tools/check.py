@@ -101,8 +101,12 @@ def run(name: str, command: list[str], must_contain: str = "",
     except FileNotFoundError:
         print(f"FALLA  {name}: no se encuentra {command[0]}")
         return False
-    except subprocess.TimeoutExpired:
-        print(f"FALLA  {name}: tiempo agotado ({timeout} s)")
+    except subprocess.TimeoutExpired as error:
+        # Lo último que ha escrito dice dónde se ha parado. En Linux llega sin decodificar.
+        output = error.output or ""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", "replace")
+        print(f"FALLA  {name}: tiempo agotado ({timeout} s)\n{output}", flush=True)
         return False
     output = result.stdout
     passed = (
@@ -168,6 +172,8 @@ def main() -> int:
         }),
         run_godot("Importación", ["--import"]),
         run_godot("Tests", ["-s", "res://addons/gut/gut_cmdln.gd"], "All tests passed"),
+        # Al final y sola, para que nada le quite tiempo.
+        run("Rendimiento", [sys.executable, "tools/rendimiento.py"]),
     ]
     return 0 if all(results) else 1
 

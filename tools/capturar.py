@@ -26,9 +26,9 @@ import calidad
 import check
 
 TIMEOUT = 60
-SCRIPT = f"""extends SceneTree
-@warning_ignore_start({str(sorted(calidad.WARNINGS))[1:-1]})
-""" + """
+# Va tras la primera línea de un script: sin él, project.godot exige tipos también fuera del repositorio.
+UNTYPED = f"@warning_ignore_start({str(sorted(calidad.WARNINGS))[1:-1]})\n"
+SCRIPT = "extends SceneTree\n" + UNTYPED + """
 
 func _initialize() -> void:
 	var arguments := OS.get_cmdline_user_args()

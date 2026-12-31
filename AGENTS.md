@@ -11,6 +11,11 @@ pequeños y fáciles de leer valen más que los completos.
 También comprueba la calidad del código. Si salta un límite, reparte el código: nunca subas el límite,
 apagues el aviso ni añadas excepciones.
 
+Al final juega partidas largas con `tools/rendimiento.py` y falla si los nodos, los objetos, las
+listas o los textos crecen, o si un fotograma tarda demasiado. Quien juega es `tools/jugador.py`, que
+busca el botón «Jugar», los puntos, «Fin» y las clases `Player`, `Coin` y `PlayerLives`: si tu cambio le
+impide jugar, explícalo en la PR; no lo adaptes en una tarea del juego.
+
 El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su especificación
 de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
 hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.
@@ -39,7 +44,8 @@ entera en un archivo y ejecuta:
 ## Probar este proyecto
 
 - Godot puede terminar con código 0 aunque un script no compile o falle: comprueba también que la
-  salida no tenga errores. `check.py`, `capturar.py`, `mutar.py` y `probar.py` ya lo hacen.
+  salida no tenga errores. `check.py`, `capturar.py`, `mutar.py`, `probar.py` y `rendimiento.py` ya lo
+  hacen.
 - En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
   en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
 - El comportamiento se prueba en la escena, con fotogramas de 1/60 s.
@@ -58,8 +64,8 @@ entera en un archivo y ejecuta:
   fuera de las tareas del juego: son los controles que validan tu trabajo.
 - `assets/` contiene arte hecho a mano. Usa `ColorRect` como marcador si falta un sprite.
 - `user://` guarda el récord real y se comparte entre worktrees. `check.py`, `capturar.py`,
-  `mutar.py` y `probar.py` usan una carpeta temporal; si ejecutas Godot de otra forma, define antes
-  `APPDATA` (en Linux, `XDG_DATA_HOME`) con una tuya.
+  `mutar.py`, `probar.py` y `rendimiento.py` usan una carpeta temporal; si ejecutas Godot de otra
+  forma, define antes `APPDATA` (en Linux, `XDG_DATA_HOME`) con una tuya.
 - Un test que termina una partida con puntos cambia antes la ruta del récord: GUT desde el editor
   escribe en la real, y `check.py` no detecta ese descuido.
 
