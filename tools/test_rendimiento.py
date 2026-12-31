@@ -137,18 +137,24 @@ func advance_screen():
         self.assertEqual(self.problems()[0], "")
 
     def test_says_what_grows(self):
-        for code, expected in {
-                "add_child(Timer.new())": r"nodos: de \d+ a \d+; objetos: de \d+ a \d+; Timer: de",
-                "Timer.new()": r"sin liberar: huérfanos Timer: \d+",
-                "kept.append(RefCounted.new())": r"RefCounted: de \d+ a \d+; elementos de game.gd.kept",
-                "kept.append(1.5)": r"partida: elementos de game.gd.kept: de \d+ a \d+$",
-                "if frames == 1: shared.append(RefCounted.new())":
-                    r"^semillas 1, 2: crece de una partida a otra, al volver al inicio: objetos: de",
-                "for i in 3000: absf(i)": r"veces el bucle de referencia",
-                "for i in frames: absf(i)": r"veces lo que el principio",
-        }.items():
-            with self.subTest(code):
-                self.assertRegex(self.problems(code)[0], expected)
+        # Todo en las mismas partidas: abrir Godot es lo que más tarda.
+        problems = self.problems("add_child(Timer.new()); kept.append(RefCounted.new())\n"
+                                 "\tif frames == 1: Node2D.new()")[0]
+        for expected in [r"sin liberar: huérfanos Node2D: \d+", r"partida: nodos: de \d+ a \d+; objetos: de",
+                         r"; Timer: de \d+ a \d+", r"; RefCounted: de \d+ a \d+",
+                         r"; elementos de game.gd.kept: de \d+ a \d+"]:
+            with self.subTest(expected):
+                self.assertRegex(problems, expected)
+
+    def test_says_what_stays_after_each_game(self):
+        self.assertRegex(self.problems("if frames == 1: shared.append(RefCounted.new())")[0],
+                         r"^semillas 1, 2: crece de una partida a otra, al volver al inicio: objetos: de")
+
+    def test_measures_the_time(self):
+        with mock.patch.object(rendimiento, "ATTEMPTS", 1):
+            problems = self.problems("for i in 3 * frames: absf(i)")[0]
+        self.assertIn("veces el bucle de referencia", problems)
+        self.assertIn("veces lo que el principio", problems)
 
     def test_shows_the_last_counts_when_the_game_hangs(self):
         with mock.patch.object(rendimiento, "TIMEOUT", 3):
