@@ -1,0 +1,53 @@
+name: Verificado
+
+# Publica el estado «verificado» en el último commit de la PR: en verde solo si no lleva código del
+# juego o si su informe de /verificar no tiene bloqueos. Un commit nuevo empieza sin estado, así que
+# un informe anterior no le sirve.
+#
+# Con estos eventos GitHub usa este archivo tal como está en main, no el de la PR. Solo ejecuta
+# scripts de main: nunca descargues aquí el código de la PR, porque el permiso de escritura quedaría
+# a su alcance.
+on:
+  pull_request_target:
+    # edited: al cambiar la rama de destino, el resultado puede ser otro.
+    types: [opened, synchronize, reopened, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+concurrency:
+  group: verificado-${{ github.event.pull_request.number || github.event.issue.number }}
+
+jobs:
+  # No se llama como el estado, para que GitHub no los confunda.
+  publicar:
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Publicar el estado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          COMMIT=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+          STATE=failure
+          if REASON=$(python3 tools/verificado.py "$PR" "$COMMIT"); then STATE=success; fi
+          # Sin motivo, el script ha fallado: queda en rojo.
+          REASON=${REASON:-El control ha fallado: mira el registro}
+          echo "$STATE: $REASON"
+          # GitHub admite 140 caracteres.
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f context=verificado -f state="$STATE" \
+            -f description="${REASON:0:140}" \
+            -f target_url="$RUN_URL" --silent
