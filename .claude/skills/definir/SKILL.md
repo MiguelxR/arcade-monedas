@@ -16,6 +16,7 @@ conversa contigo en esta sesión.
   con la cuenta de otra persona.
 - Parte de `origin/main` recién descargado, en una rama y un worktree propios. Elimina el worktree
   al terminar, también si no hay PR.
+- Si ya hay una PR abierta de `miguelxr-agente` con las reglas de esta issue, continúa en su rama.
 - Contrasta la idea con `docs/domain-rules.md`, la fila de la issue en `docs/issues.md` y el código.
   Lo que ya responden no se pregunta. Si las reglas confirmadas bastan para especificar, di cuáles
   son y termina sin abrir ninguna PR.
@@ -40,8 +41,11 @@ conversa contigo en esta sesión.
   exista en lugar de añadir otra que la contradiga.
 - Antes de publicar, has enseñado el texto exacto y el mantenedor ha dicho que sí.
 - La PR está abierta contra `main`, con la plantilla, y solo cambia `docs/domain-rules.md` y, si hace
-  falta, la fila de la issue en `docs/issues.md`. En «Issue:» pone «ninguna», sin enlace de Linear.
-  Cuenta qué se probó y qué especificaciones de `main` quedan desfasadas.
-- `validar` está en verde. `controles` queda en rojo hasta que el mantenedor acepte la PR: dilo.
+  falta, la fila de la issue en `docs/issues.md`. Si continúas una que ya tiene la especificación, no
+  la toques. En «Issue:» pone el número y el título de la issue, con `Part of ARC-<número>` como
+  enlace. Cuenta qué se probó y qué especificaciones de `main` quedan desfasadas.
+- `validar` está en verde. `controles` queda en rojo y solo dice que falta la especificación; si la PR
+  ya la tenía, queda en verde, pero hay que revisarla.
 
-Responde con el enlace. Tras fusionarla, sigue `/especificar`.
+Responde con el enlace y el siguiente paso: `/especificar <número>` en otra sesión, que completa esta
+misma PR. No se fusiona antes.

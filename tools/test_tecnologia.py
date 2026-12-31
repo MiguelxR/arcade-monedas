@@ -1,4 +1,4 @@
-"""Tests de tools/tecnologia.py: qué es un test y qué está protegido en este proyecto."""
+"""Tests de tools/tecnologia.py: qué es un test, una regla y un archivo protegido en este proyecto."""
 
 import subprocess
 import tempfile
@@ -43,6 +43,53 @@ class TestFunctionsTest(unittest.TestCase):
         after = self.BASE.replace("(n, 1)", "(n, 2)")
         self.assertEqual(self.changed(after, "- `test_a` espera 2."), "")
         self.assertIn("test_a", self.changed(after, "- `test_a_b` y `test_a.gd`"))
+
+
+class RulesTest(unittest.TestCase):
+    """Con los documentos de verdad: si cambia su formato, el control deja de reconocerlos."""
+
+    def rules(self, before: str = "", after: str = "", path: str = "docs/domain-rules.md",
+              issue: str = "9") -> tuple[list[str], dict[str, str], list[str]]:
+        source = Path(__file__).parents[1].joinpath(path).read_text(encoding="utf-8")
+        self.assertIn(before, source)
+        return tecnologia.rules_in(path, source.replace(before, after, 1) if before else source, issue)
+
+    def test_every_row_of_the_documents_is_recognized(self):
+        for path in tecnologia.RULE_FILES:
+            rest, _, _ = self.rules(path=path, issue="0")
+            for line in rest:
+                issue = line.split("|")[4 if "rules" in path else 1].strip() if "|" in line else ""
+                if issue.isdigit():
+                    with self.subTest(line):
+                        self.assertIn(line, self.rules(path=path, issue=issue)[1].values())
+
+    def test_rows_of_other_issues_are_not_its_rules(self):
+        for path, column in [("docs/domain-rules.md", 4), ("docs/issues.md", 1)]:
+            with self.subTest(path):
+                rows = self.rules(path=path)[1].values()
+                self.assertEqual({row.split("|")[column] for row in rows}, {" 9 "})
+
+    def test_only_a_row_of_the_table_is_a_rule(self):
+        rest, rows, _ = self.rules()
+        header, row = "| ID | Regla | Estado | Issue |", "| R-90 | Algo | Confirmada | 9 |"
+        for before, after in [(header, f"{row}\n\n{header}"), (header, f"{header}\n{row}"),
+                              ("# Reglas", f"{row}\n# Reglas")]:
+            with self.subTest(after):
+                changed, found, _ = self.rules(before, after)
+                self.assertNotIn("R-90", found)
+                self.assertNotEqual(changed, rest)
+        separator = "|---|---|---|---|"
+        self.assertEqual(self.rules(separator, f"{separator}\n{row}")[:2],
+                         (rest, rows | {"R-90": row}))
+
+    def test_unconfirmed_or_repeated_rules_are_a_problem(self):
+        separator = "|---|---|---|---|"
+        confirmed = self.rules(separator, f"{separator}\n| R-90 | Algo | Confirmada | 9 |")[2]
+        self.assertNotIn("R-90", "".join(confirmed))
+        for row, problem in [("| R-90 | Algo | Por confirmar | 9 |", "R-90 no está «Confirmada»"),
+                             ("| R-05 | Algo | Confirmada | 9 |", "R-05 está repetida")]:
+            with self.subTest(row):
+                self.assertIn(problem, "".join(self.rules(separator, f"{separator}\n{row}")[2]))
 
 
 class ProjectFilesTest(unittest.TestCase):

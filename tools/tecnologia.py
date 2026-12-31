@@ -12,6 +12,12 @@ PROTECTED = (".github/", "tools/", "addons/", ".claude/", "AGENTS.md", "CLAUDE.m
              ".gutconfig.json", "requirements-dev.txt")
 # Patrones de git de los archivos que ejecuta GUT, según .gutconfig.json.
 TEST_FILES = [":(glob)tests/**/test_*.gd"]
+# Documentos con las reglas, y cómo es en cada uno la fila de una issue.
+RULE_FILES = {
+    "docs/domain-rules.md":
+        r"\| (?P<rule>R-\d+) \|[^|]+\| (?P<state>[^|]+) \| (?P<issue>\d+) \|",
+    "docs/issues.md": r"\| (?P<issue>\d+) \|(?:[^|]+\|){4}",
+}
 
 
 def tests_in(path: str, source: str) -> list[tuple[str, str]]:
@@ -33,6 +39,28 @@ def tests_in(path: str, source: str) -> list[tuple[str, str]]:
 def cited_tests(text: str) -> list[str]:
     """Tests que nombra un trozo de una especificación."""
     return re.findall(r"`(test_\w+)`", text)
+
+
+def rules_in(path: str, source: str, issue: str) -> tuple[list[str], dict[str, str], list[str]]:
+    """Separa un documento de reglas: las demás líneas, las filas de la issue por nombre y lo que
+    impide aprobarlas."""
+    rest, rows, problems, in_table = [], {}, [], False
+    for line in source.split("\n"):
+        # Fuera de la tabla, una fila es solo texto.
+        in_table = line.startswith("|---") or in_table and line.startswith("|")
+        row = re.fullmatch(RULE_FILES[path], line) if in_table else None
+        if not row or row["issue"] != issue:
+            rest.append(line)
+            continue
+        cells = row.groupdict()
+        name = cells.get("rule", f"la fila {issue} de {path}")
+        if name in rows or any(other.startswith(f"| {name} |") for other in source.split("\n")
+                               if other != line):
+            problems.append(f"{name} está repetida en {path}")
+        if cells.get("state", "Confirmada") != "Confirmada":
+            problems.append(f"{name} no está «Confirmada»")
+        rows[name] = line
+    return rest, rows, problems
 
 
 def main_file(file: str) -> str:

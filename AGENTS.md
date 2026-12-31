@@ -12,6 +12,14 @@ El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su
 de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
 hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.
 
+Las reglas de una issue y su especificación van en la misma PR: `/definir` la abre, en rojo, y
+`/especificar` la completa.
+
+`gh pr edit` falla con el token de `miguelxr-agente`. Para cambiar la descripción de una PR, escríbela
+entera en un archivo y ejecuta:
+
+    gh api -X PATCH "repos/{owner}/{repo}/pulls/<número>" -F body=@<archivo> --jq .html_url
+
 ## Dónde va cada cosa
 
 - `logic/`: reglas del juego, para poder probarlas solas.

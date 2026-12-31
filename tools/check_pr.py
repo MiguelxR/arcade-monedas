@@ -7,6 +7,7 @@ la especificación con los que se le mide. La base es origin/main si no se indic
 Es igual en todos los proyectos: lo propio de cada uno está en tecnologia.py.
 """
 
+import difflib
 import json
 import os
 import re
@@ -97,6 +98,8 @@ def spec_problems(spec: str) -> list[str]:
     problems += [f"{file} valida tu trabajo: quítalo de la lista; ese cambio va en otra PR, sin "
                  "especificación"
                  for file in sorted(allowed) if file.startswith(tecnologia.PROTECTED)]
+    problems += [f"{file} tiene las reglas: quítalo de la lista; una PR de código no las cambia"
+                 for file in sorted(allowed & set(tecnologia.RULE_FILES))]
     tests = criteria_tests(spec)
     if not tests:
         problems.append("no hay criterios C-N")
@@ -121,10 +124,30 @@ def citation_problems(body: str, path: str, latest: str) -> list[str]:
             f"{latest} en «Especificación (commit):» y relanza este control"]
 
 
+def rule_changes(issue: str, common: str, commit: str) -> tuple[str, list[str]]:
+    """Las reglas de la issue que cambian, para nombrarlas, y lo que impide aprobarlas."""
+    changes, problems = [], []
+    for file in tecnologia.RULE_FILES:
+        (old_rest, old, _), (rest, new, found) = [
+            tecnologia.rules_in(file, git("show", f"{version}:{file}", missing_ok=True), issue)
+            for version in (common, commit)]
+        for name in sorted(old | new):
+            if old.get(name) != new.get(name):
+                action = "nueva" if name not in old else "cambia" if name in new else "desaparece"
+                changes.append(f"{name} ({action})")
+        # Las dos primeras líneas de unified_diff son la cabecera.
+        lines = [*difflib.unified_diff(old_rest, rest, n=0, lineterm="")][2:]
+        problems += found + [f"{file}: solo pueden cambiar las filas de la issue {issue}, no «{line}»"
+                             for line in lines if not line.startswith("@@")]
+    return ", ".join(changes) or "ninguna cambia", problems
+
+
 def code_problems(files: list[str], spec: str, tests: set[str]) -> list[str]:
     allowed = allowed_files(spec)
     problems = [f"{file} no está en la lista de la especificación"
                 for file in files if tecnologia.main_file(file) not in allowed]
+    problems += [f"{file} tiene las reglas: una PR de código no las cambia"
+                 for file in files if file in tecnologia.RULE_FILES]
     return problems + [f"{criterion}: no existe {name}"
                        for criterion, names in criteria_tests(spec).items()
                        for name in names if name not in tests]
@@ -163,23 +186,39 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     diff = git("diff", "--name-only", "--no-renames", "-z", f"{base}...{commit}")
     files = diff.split("\0")[:-1]
     issue = issue_number(pull["body"])
-    spec_file = re.fullmatch(r"specs/(\d+)/spec\.md", files[0]) if len(files) == 1 else None
-    links = link_problems(pull, "Part of" if spec_file else "Fixes", issue)
-    if spec_file:
+    # El punto común: la PR no responde de lo que otra cambió después en main.
+    common = git("merge-base", base, commit).strip()
+    rules = any(file in tecnologia.RULE_FILES for file in files)
+    others = [file for file in files if file not in tecnologia.RULE_FILES]
+    spec_file = re.fullmatch(r"specs/(\d+)/spec\.md", others[0]) if len(others) == 1 else None
+    if rules and not issue:
+        spec_file = None  # No se sabe qué reglas puede cambiar: decide el mantenedor.
+    only_rules = issue and rules and not others
+    links = link_problems(pull, "Part of" if spec_file or only_rules else "Fixes", issue)
+    if spec_file or only_rules:
+        kind = "especificación"
+        if rules:
+            changes, problems = rule_changes(issue, common, commit)
+            links += problems
+            kind = "reglas" if only_rules else "especificación y reglas"
+            kind += f" de la issue {issue}: {changes}"
+        if only_rules:
+            return kind, links + [f"falta la especificación: añade specs/{issue}/spec.md a esta PR "
+                                  f"con /especificar {issue}"]
         if issue != spec_file[1]:
             links.append(f"«**Issue:**» debe empezar por «{spec_file[1]}.», como la especificación")
-        spec = git("show", f"{commit}:{files[0]}", missing_ok=True)
-        return "especificación", links + spec_problems(spec)
+        return kind, links + spec_problems(git("show", f"{commit}:{others[0]}", missing_ok=True))
 
     if issue:
         path = f"specs/{issue}/spec.md"
+        if path in files:
+            links.append(f"{path} va en una PR que, además, solo puede cambiar "
+                         f"{' y '.join(tecnologia.RULE_FILES)}")
         kind = f"código de la issue {issue}"
         spec = git("show", f"{base}:{path}", missing_ok=True)
         if not spec:
             return kind, links + [f"{path} no está en main; si la PR no implementa la issue, quita "
                                   "su número de «Issue:» y decide el mantenedor"]
-        # El punto común: la PR no responde de los tests que otra cambió después en main.
-        common = git("merge-base", base, commit).strip()
         before = tests_at(common)
         if test_files(common) and not before:
             return kind, ["tecnologia.py no reconoce ningún test en los archivos de tests de la base"]
