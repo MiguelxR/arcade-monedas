@@ -1,5 +1,7 @@
 """Tests de tools/calidad.py: por cada regla, lo que la incumple y algo parecido que la cumple."""
 
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -45,6 +47,36 @@ class LimitsTest(RuleCase):
 
     def test_complexity(self):
         self.check_limit("complejidad", 7, lambda n: self.function("\tif a:\n\t\tpass\n" * (n - 1)))
+
+    def test_every_condition_counts_for_complexity(self):
+        # Cada una llega al límite, y con un if más lo supera.
+        for body in ["\ta = b" + " and b or b" * 3, "\ta = b" + " && b || b" * 3,
+                     "\ta = " + "1 if b else " * 6 + "2",
+                     "\ta = func() -> bool: return b" + " and b" * 6,
+                     "\ta = func() -> void:\n" + "\t\tif b:\n\t\t\tpass\n" * 6,
+                     "\tif a:\n\t\tpass\n" + "\telif b:\n\t\tpass\n" * 5 + "\telse:\n\t\tpass",
+                     "\twhile a:\n\t\tpass\n" * 2 + "\tfor i in 2:\n\t\tpass\n" * 2
+                     + "\tfor i: int in 2:\n\t\tpass\n" * 2,
+                     "\tmatch a:\n" + "".join(f"\t\t{i}:\n\t\t\tpass\n" for i in range(6)) + "\t\t_:\n\t\t\tpass",
+                     "\tmatch a:\n" + "\t\t1 when b:\n\t\t\tpass\n" * 3 + "\t\tvar c:\n\t\t\tpass",
+                     # Ni un texto ni el nombre de un nodo son condiciones.
+                     "\ta = b" + " and b" * 6 + '\n\ta = ["if", "or", $A/if/and]']:
+            with self.subTest(body):
+                self.assertEqual(self.problems(self.function(body + "\n")), "")
+                self.assertIn("complejidad: 8, máximo 7",
+                              self.problems(self.function(body + "\n\tif a:\n\t\tpass\n")))
+
+    def test_set_and_get_have_the_limits_of_a_function(self):
+        for header, name in [("set(value)", "a.set"), ("get", "a.get"), ("get()", "a.get")]:
+            def code(body: str) -> str:
+                return START + f"var a: int:\n\t{header}:\n{body}"
+            with self.subTest(header):
+                self.check_limit("complejidad", 7, lambda n: code("\t\tif b:\n\t\t\tpass\n" * (n - 1)))
+                self.check_limit("líneas de código", 20, lambda n: code("\t\tshow()\n" * n))
+                self.check_limit("anidamiento", 3, lambda n: code(
+                    "".join("\t" * (i + 1) + "for i: int in 2:\n" for i in range(1, n))
+                    + "\t" * (n + 1) + "show()\n"))
+                self.assertIn(f"scenes/a.gd:5: {name}(): líneas", self.problems(code("\t\tshow()\n" * 21)))
 
     def test_lines_without_comments_nor_blanks(self):
         self.check_limit("líneas de código", 20, lambda n: self.function(
@@ -198,6 +230,30 @@ class FrameTest(RuleCase):
                     "func _ready() -> void:\n\tb()\n" + other])
 
 
+class FoldersTest(RuleCase):
+    def test_everything_is_in_a_checked_folder(self):
+        for name in ["systems/b.gd", "b.gd", "systems/scenes/b.tscn", "b.tres"]:
+            content = START if name.endswith(".gd") else "[gd_scene format=3]\n"
+            for path, wrong in [(name, True), (f"scenes/{name}", False)]:
+                with self.subTest(path):
+                    shown = self.problems(START + f'const P: String = "res://{path}"\n', files={path: content})
+                    self.assertEqual(f"{path}: fuera de logic, scenes, tests" in shown, wrong, shown)
+                    self.assertEqual(shown == "", not wrong)
+
+    def test_it_reads_every_folder_except_addons(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for name in ["project.godot", "systems/ñ.gd", ".oculta/b.tres", "b.tscn", "scenes/a.gd",
+                         "scenes/a.gd.uid", "scenes/addons/a.gd", "addons/a.gd", "build/a.gd", "a.png"]:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("", encoding="utf-8")
+            (root / ".gitignore").write_text("build/\n", encoding="utf-8")
+            self.assertEqual(set(calidad.read_files(root)), {
+                "project.godot", "systems/ñ.gd", ".oculta/b.tres", "b.tscn", "scenes/a.gd",
+                "scenes/a.gd.uid", "scenes/addons/a.gd"})
+
+
 class RelationsTest(RuleCase):
     def test_cycles(self):
         logic = "class_name B\n{}\n"
@@ -251,7 +307,7 @@ class TestsOfTheGameTest(RuleCase):
 
 class MainTest(RuleCase):
     def test_a_script_that_cannot_be_read(self):
-        for code in ["func a(\n", "func a() -> void:\n\t# Nada\n"]:
+        for code in ["func a(\n", "func a() -> void:\n\t# Nada\n", "var a: int:\n\tget():\n\t\t# Nada\n"]:
             self.assertIn("scenes/a.gd: gdtoolkit no puede analizarlo", self.problems(code))
 
     def test_the_repository_passes(self):

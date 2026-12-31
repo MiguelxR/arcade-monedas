@@ -1,30 +1,30 @@
 """Comprueba que el código es simple y que nadie apaga los avisos de Godot. Lo ejecuta check.py.
 
-Uso: python tools/calidad.py [carpeta del proyecto]
+Uso: python tools/calidad.py [carpeta del proyecto, dentro de un repositorio de git]
 
 Los avisos de Godot los exige project.godot; aquí solo se comprueba que siguen encendidos.
 """
 
 import posixpath
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from gdtoolkit.gd2py import convert_code_with_line_mapping
 from gdtoolkit.parser import parser
 from lark import Token, Tree
 from lark.exceptions import LarkError
-from radon.complexity import cc_visit
 
 from check import ROOT, SOURCES, TEXT_OR_COMMENT
 
 # --- Límites: el máximo permitido y qué hacer si se pasa. Si uno salta, se reparte el código ---
 
 LIMITS = {
-    # Caminos distintos, según gdradon. Hoy el máximo es 5; cada camino pide su test.
+    # Uno, más uno por cada condición: if, bucle, rama de match, and y or. Hoy el máximo es 6; cada
+    # camino pide su test.
     "complejidad": (7, "saca una parte a otra función"),
     # Del cuerpo, sin comentarios ni líneas vacías. Hoy 13 en el juego y 16 en los tests: se lee
     # sin desplazar la pantalla.
@@ -92,6 +92,9 @@ FILES = {"FileAccess", "DirAccess", "ConfigFile", "ResourceSaver"}
 BLOCKS = {"if_branch", "elif_branch", "else_branch", "while_stmt", "for_stmt", "for_stmt_typed",
           "match_branch", "guarded_match_branch"}
 CONDITIONAL = {"if_branch", "elif_branch", "else_branch", "match_branch", "guarded_match_branch"}
+# Suman un camino. Las ramas de match se cuentan aparte: la que recoge el resto no es una condición.
+DECISIONS = {"if_branch", "elif_branch", "while_stmt", "for_stmt", "for_stmt_typed", "guarded_match_branch"}
+DECISION_WORDS = {"if", "and", "&&", "or", "||"}
 TOKEN = re.compile(rf"(?P<skip>\s+)|{TEXT_OR_COMMENT.pattern}|\w+|.", re.DOTALL)
 
 
@@ -135,12 +138,44 @@ def depth(node: Tree | Token) -> int:
     return (node.data in BLOCKS) + max(map(depth, node.children), default=0)
 
 
+def complexity(function: Tree) -> int:
+    """Complejidad ciclomática. Lo que hay en una lambda cuenta en la función que la contiene."""
+    found = 1
+    for node in function.iter_subtrees_topdown():
+        found += node.data in DECISIONS
+        if node.data in ("match_branch", "guarded_match_branch"):
+            pattern = node.children[0].children[0]
+            found += getattr(pattern, "data", "") not in ("wildcard_pattern", "var_capture_pattern")
+        # Un nodo puede llamarse «if» en una ruta: entonces es un NAME.
+        found += sum(isinstance(child, Token) and child.type != "NAME" and child in DECISION_WORDS
+                     for child in node.children)
+    return found
+
+
+def functions(tree: Tree) -> list[tuple[str, Tree]]:
+    """Las funciones y el código de set y get, que se llama «variable.set»."""
+    found = [(str(function.children[0].children[0]), function) for function in trees(tree, "func_def")]
+    for parent in tree.iter_subtrees_topdown():
+        for variable, node in zip(parent.children, parent.children[1:]):
+            if isinstance(node, Tree) and node.data == "property_body_def":
+                name = next(variable.scan_values(lambda child: isinstance(child, Token)))
+                found += [(f"{name}.{accessor.children[0]}", accessor)
+                          for accessor in trees(node, "property_custom_setter", "property_custom_getter")]
+    return found
+
+
+def body_of(function: Tree) -> list[Tree]:
+    return [child for child in function.children[1:]
+            if isinstance(child, Tree) and child.data != "property_custom_getter_args"]
+
+
 class Script:
     def __init__(self, path: str, text: str):
         self.path, self.text = path, text
         self.tree = parser.parse(text, gather_metadata=True)
-        python, positions = convert_code_with_line_mapping(text)
-        self.complexity = {positions[block.lineno - 1].line: block.complexity for block in cc_visit(python)}
+        for name, function in functions(self.tree):
+            if not body_of(function):
+                raise ValueError(f"{name}() está vacía")
         # Sin comentarios ni contenido de los textos, y con cada línea en su sitio.
         self.code = TEXT_OR_COMMENT.sub(
             lambda match: re.sub(r"[^\n]", "", match[0]) if match[1] is None
@@ -172,17 +207,17 @@ class Script:
 
 def function_measures(script: Script) -> list[Measure]:
     lines, found = script.code.split("\n"), []
-    for function in trees(script.tree, "func_def"):
-        header, *body = function.children
+    for name, function in functions(script.tree):
+        header, body = function.children[0], body_of(function)
         indent = re.match(r"\s*", lines[function.meta.line - 1])[0]
         body_lines = [line for line in lines[body[0].meta.line - 1:function.meta.end_line]
                       if line.strip() and re.match(r"\s*", line)[0] > indent]
+        # set y get tienen una palabra en lugar de cabecera, y sus argumentos son fijos.
         arguments = [child for child in trees(header, "func_args")[0].children
-                     if child.data != "trailing_comma"]
-        name = header.children[0]
+                     if child.data != "trailing_comma"] if isinstance(header, Tree) else []
         shown = f"{script.path}:{function.meta.line}: {name}()"
         found += [Measure(kind, f"{script.path} {name}", shown, value) for kind, value in [
-            ("complejidad", script.complexity[function.meta.line]),
+            ("complejidad", complexity(function)),
             ("líneas de código", len(body_lines)),
             ("anidamiento", 1 + max(map(depth, body))),
             ("argumentos", len(arguments)),
@@ -227,7 +262,7 @@ class Project:
             if path.endswith(".gd"):
                 try:
                     self.scripts.append(Script(path, text))
-                except (LarkError, SyntaxError, KeyError) as error:
+                except (LarkError, ValueError) as error:
                     self.unreadable.append(f"{path}: gdtoolkit no puede analizarlo: {str(error).splitlines()[0]}")
         self.game = [script for script in self.scripts if not script.path.startswith("tests/")]
         self.tests = [script for script in self.scripts if script.path.startswith("tests/")]
@@ -468,6 +503,9 @@ def problems_in(files: dict[str, str], known: dict[tuple[str, str], int]) -> lis
         if script in project.game:
             bans += game_bans(script) + frame_bans(script)
         problems += [f"{script.path}:{line}: {text}" for line, text in sorted(set(bans))]
+    problems += [f"{path}: fuera de {', '.join(SOURCES)} no lo mira ningún control: llévalo a una de ellas"
+                 for path in files if path.endswith((".gd", ".tscn", ".tres"))
+                 and path.split("/")[0] not in SOURCES]
     problems += [f"{path}:{text.count(chr(10), 0, match.start()) + 1}: script dentro de la escena: "
                  "llévalo a su archivo .gd" for path, text in project.scenes.items()
                  for match in re.finditer(r'^\[sub_resource type="GDScript"', text, re.MULTILINE)]
@@ -478,8 +516,12 @@ def problems_in(files: dict[str, str], known: dict[tuple[str, str], int]) -> lis
 
 
 def read_files(root: Path) -> dict[str, str]:
-    paths = [path for folder in SOURCES for path in sorted((root / folder).rglob("*"))
-             if path.suffix in (".gd", ".tscn", ".tres", ".uid")]
+    # Con git no entran las copias de otras ramas ni lo que genera Godot. Lo nuevo sin añadir, sí.
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                            cwd=root, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+    paths = [root / name for name in sorted(set(listed.split("\0")))
+             if name.endswith((".gd", ".tscn", ".tres", ".uid")) and not name.startswith("addons/")
+             and (root / name).exists()]
     paths += [root / name for name in ("project.godot", *HIDDEN_CONFIG) if (root / name).exists()]
     return {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in paths}
 
