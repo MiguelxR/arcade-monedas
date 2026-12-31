@@ -12,8 +12,9 @@ más de lo que aporta. No corrijas, apruebes, fusiones ni cierres nada, ni subas
 
 ## Antes de empezar
 
-- `gh api user --jq .login` debe devolver `miguelxr-agente`. Si no, para y dilo: publicarías
-  con la cuenta de otra persona.
+- `gh api graphql -f query='{viewer{login}}' --jq .data.viewer.login` debe devolver
+  `miguelxr-verificador[bot]`, una App que solo puede leer y comentar. Si no, para y dilo: GitHub no
+  acepta el informe de otra cuenta.
 - Si esta sesión ha escrito la PR, para: no serías independiente. Para también si su autor no es
   `miguelxr-agente` ni @MiguelxR: vas a ejecutar su código.
 - Trabaja en un worktree temporal, sin rama, sobre el último commit de la PR. Compáralo con su
@@ -65,7 +66,7 @@ carpeta principal y no desde el worktree, que tiene las herramientas de la PR:
 
 `-h` trae el formato y `--mostrar` enseña el informe sin publicarlo. El script calcula el veredicto,
 escribe el informe y lo publica. Si se niega, corrige lo que dice o, si la PR ya tiene otro commit,
-empieza de nuevo; no publiques el informe de otra forma. Escribe para que se lea en un minuto:
-pruebas de una o dos frases, y juntas las respuestas que comparten prueba.
+empieza de nuevo; no publiques el informe de otra forma ni lo edites: dejaría de
+valer. Escribe para que se lea en un minuto: pruebas de una o dos frases, y juntas las respuestas que comparten prueba.
 
 Elimina el worktree. Responde con el veredicto y el enlace.

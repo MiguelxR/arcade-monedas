@@ -31,6 +31,11 @@ De momento contiene solo un jugador que se mueve con las flechas.
    te deja aprobar tus propias PR, así que sin esto no podrías fusionar las issues 1 a 3.
 7. Cuando llegue la fase 2, invita a la cuenta del agente con permiso de escritura, nunca de
    administrador.
+8. Para exigir el informe de `/verificar`, crea una GitHub App que solo pueda leer el código y leer y
+   escribir en las pull requests, instálala en el repositorio y pon su nombre en `VERIFIER`, en
+   `tools/tecnologia.py`. Cuando el flujo que ejecuta `tools/verificado.py` esté en `main` y haya
+   publicado el estado `verificado` una vez, añádelo a los checks de la regla con GitHub Actions como
+   origen: si vale cualquiera, la cuenta del agente podría ponerlo en verde.
 
 ## Comprobar que los controles funcionan
 
