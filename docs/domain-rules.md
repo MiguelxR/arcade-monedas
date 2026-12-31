@@ -20,7 +20,7 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-13 | En pausa no avanza nada: ni tiempo, ni enemigos, ni jugador, ni su invulnerabilidad, ni su parpadeo. Si el parpadeo lo oculta al pausar, no se le ve hasta reanudar | Confirmada | 7 |
 | R-14 | Una moneda especial suma 5 puntos | Confirmada | 8 |
 | R-15 | Exactamente cada décima moneda que aparece es especial; no depende del azar. Las 5 iniciales cuentan, así que la primera especial aparece tras recoger 5 | Confirmada | 8 |
-| R-16 | Cada 15 segundos los enemigos ganan un 10 % de su velocidad inicial | Por confirmar | 9 |
+| R-16 | Cada 15 segundos los enemigos ganan un 10 % de su velocidad inicial | Confirmada | 9 |
 | R-17 | Una moneda mide 8 × 8 píxeles | Confirmada | 2 |
 | R-18 | La puntuación se ve en la esquina superior izquierda | Confirmada | 2 |
 | R-19 | Los segundos restantes se ven en la esquina superior derecha, redondeados hacia arriba | Confirmada | 3 |

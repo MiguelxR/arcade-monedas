@@ -18,6 +18,11 @@ import tecnologia
 
 # El mantenedor aprueba la PR con este texto al principio de su revisión.
 EXCEPTION = "sin especificación"
+# Palabras que enlazan una issue, según https://linear.app/docs/github.
+LINK_WORDS = (
+    "close|closes|closed|closing|fix|fixes|fixed|fixing|resolve|resolves|resolved|resolving|"
+    "complete|completes|completed|completing|implement|implements|implemented|implementing|"
+    "linear issue|ref|refs|references|part of|contributes to|toward|towards|relates to|related to")
 
 
 def allowed_files(spec: str) -> set[str]:
@@ -36,6 +41,29 @@ def issue_number(body: str) -> str | None:
     """Issue que cita la descripción de una PR. En la vía rápida no hay."""
     found = re.match(r"\*\*Issue:\*\* (\d+)\.", body)
     return found[1] if found else None
+
+
+def link_problems(pull: dict, word: str, issue: str | None) -> list[str]:
+    """La PR de una issue la enlaza una vez en Linear, en su propia línea. Las demás, ninguna."""
+    body, problems = pull["body"], []
+    if issue:
+        link = f"{word} {tecnologia.LINEAR_TEAM}-{issue}"
+        body, found = re.subn(rf"^{link}\s*$", "", body, count=1, flags=re.MULTILINE)
+        if not found:
+            problems = [f"falta el enlace de Linear: pon «{link}» solo en una línea de la descripción"]
+    # Sobra cualquier otra mención de este equipo, y las de otro si llevan una palabra o son una URL.
+    number = r"-(?:\d+|new\b)"
+    url = rf"linear\.app/[\w-]+/issue/\w+{number}"
+    any_issue = rf"(?:(?:https?://)?{url}(?:/[\w-]*)?|[a-z]\w*{number})"
+    extra = re.compile(
+        rf"\b(?:{LINK_WORDS})[\s:*_`\[<]+{any_issue}(?:(?:[\s,&]|and\b)+{any_issue})*"
+        rf"|{url}|(?<![^\W_]){tecnologia.LINEAR_TEAM}{number}", re.IGNORECASE)
+    # Linear también enlaza por el nombre de la rama.
+    return problems + [f"sobra «{match[0]}» en {place}: Linear puede enlazar otra issue o cambiar su "
+                       "estado"
+                       for place, text in [("el título", pull["title"]), ("la descripción", body),
+                                           ("el nombre de la rama", pull["headRefName"])]
+                       for match in extra.finditer(text)]
 
 
 def interpretations(spec: str) -> str:
@@ -134,17 +162,22 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     # Sin --no-renames, mover un archivo ocultaría la ruta de origen.
     diff = git("diff", "--name-only", "--no-renames", "-z", f"{base}...{commit}")
     files = diff.split("\0")[:-1]
-    if len(files) == 1 and re.fullmatch(r"specs/\d+/spec\.md", files[0]):
-        return "especificación", spec_problems(git("show", f"{commit}:{files[0]}", missing_ok=True))
-
     issue = issue_number(pull["body"])
+    spec_file = re.fullmatch(r"specs/(\d+)/spec\.md", files[0]) if len(files) == 1 else None
+    links = link_problems(pull, "Part of" if spec_file else "Fixes", issue)
+    if spec_file:
+        if issue != spec_file[1]:
+            links.append(f"«**Issue:**» debe empezar por «{spec_file[1]}.», como la especificación")
+        spec = git("show", f"{commit}:{files[0]}", missing_ok=True)
+        return "especificación", links + spec_problems(spec)
+
     if issue:
         path = f"specs/{issue}/spec.md"
         kind = f"código de la issue {issue}"
         spec = git("show", f"{base}:{path}", missing_ok=True)
         if not spec:
-            return kind, [f"{path} no está en main; si la PR no implementa la issue, quita su "
-                          "número de «Issue:» y decide el mantenedor"]
+            return kind, links + [f"{path} no está en main; si la PR no implementa la issue, quita "
+                                  "su número de «Issue:» y decide el mantenedor"]
         # El punto común: la PR no responde de los tests que otra cambió después en main.
         common = git("merge-base", base, commit).strip()
         before = tests_at(common)
@@ -152,13 +185,13 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
             return kind, ["tecnologia.py no reconoce ningún test en los archivos de tests de la base"]
         after = tests_at(commit)
         latest = git("log", "-1", "--format=%H", base, "--", path).strip()
-        return kind, (citation_problems(pull["body"], path, latest)
+        return kind, (links + citation_problems(pull["body"], path, latest)
                       + code_problems(files, spec, {name for name, _ in after})
                       + changed_tests(before, after, spec))
 
     if maintainer_exception(pull["reviews"], commit):
-        return "sin especificación, aceptada por el mantenedor", []
-    return "sin especificación", [
+        return "sin especificación, aceptada por el mantenedor", links
+    return "sin especificación", links + [
         f"la decide @{tecnologia.MAINTAINER}: aprobar este commit con una revisión que empiece por "
         "«Sin especificación» y relanzar este control"]
 
@@ -171,7 +204,7 @@ def main() -> int:
     repository = os.environ.get("GITHUB_REPOSITORY")
     pull = json.loads(subprocess.run(
         ["gh", "pr", "view", number, *(["-R", repository] if repository else []),
-         "--json", "body,reviews"],
+         "--json", "title,body,headRefName,reviews"],
         check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout)
     kind, problems = check(pull, commit, base)
     print(f"{'FALLA ' if problems else 'OK    '} PR #{number}: {kind}")

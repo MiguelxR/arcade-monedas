@@ -44,6 +44,7 @@ class FakeTechnology:
     """Un test es una línea «nombre: contenido» y se cita «archivo > nombre». OMITIR los desactiva."""
 
     MAINTAINER = "jefe"
+    LINEAR_TEAM = "EQ"
     PROTECTED = ("controles/", "NORMAS.md")
     TEST_FILES = [":(glob)pruebas/**/*.txt"]
 
@@ -113,10 +114,12 @@ class PullRequestTest(ProcessCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "x")
 
-    def problems(self, issue: str = "2. Puntos", cited: str = "") -> str:
+    def problems(self, issue: str = "2. Puntos", cited: str = "", link: str = "Fixes EQ-2",
+                 title: str = "x", branch: str = "pr", reviews: tuple = ()) -> str:
         cited = cited or self.last_commit("main", "specs/2/spec.md")
-        pull = {"body": f"**Issue:** {issue}\r\n**Especificación (commit):** `{cited}` (`a.md`)\r\n",
-                "reviews": []}
+        pull = {"body": f"**Issue:** {issue}\r\n**Especificación (commit):** `{cited}` (`a.md`)\r\n"
+                        f"\r\n{link}\r\n\r\n## Qué cambia\r\n",
+                "title": title, "headRefName": branch, "reviews": list(reviews)}
         return "\n".join(check_pr.check(pull, "pr", "main")[1])
 
     def start_with(self, files: dict[str, str]) -> None:
@@ -163,7 +166,7 @@ class PullRequestTest(ProcessCase):
 
     def test_spec_pr_contains_only_the_spec(self):
         self.commit({"specs/3/spec.md": SPEC})
-        self.assertEqual(self.problems("3. Otra"), "")
+        self.assertEqual(self.problems("3. Otra", link="Part of EQ-3"), "")
         self.commit({"docs/reglas.md": "R-99"})
         self.assertIn("specs/3/spec.md no está en main", self.problems("3. Otra"))
 
@@ -241,6 +244,49 @@ class PullRequestTest(ProcessCase):
     def test_without_issue_the_maintainer_decides(self):
         self.commit(self.CODE)
         self.assertIn("@jefe", self.problems("vía rápida"))
+
+    def test_code_links_its_issue_once_and_closes_it(self):
+        self.start_with(self.TESTS)
+        self.commit(self.CODE)
+        for link in ["", "Part of EQ-2", "Closes EQ-2", "Fixes EQ-3", "Fixes EQ-22", "Fixes OTRO-2",
+                     "<!-- Fixes EQ-2 -->", "Fixes EQ-2, EQ-3"]:
+            with self.subTest(link):
+                self.assertIn("pon «Fixes EQ-2»", self.problems(link=link))
+
+    def test_spec_links_its_issue_without_closing_it(self):
+        self.commit({"specs/3/spec.md": SPEC})
+        self.assertIn("pon «Part of EQ-3»", self.problems("3. Otra", link="Fixes EQ-3"))
+        for issue, link in [("2. Puntos", "Part of EQ-2"), ("ninguna", "")]:
+            with self.subTest(issue):
+                self.assertIn("debe empezar por «3.»", self.problems(issue, link=link))
+
+    def test_any_other_link_fails(self):
+        self.start_with(self.TESTS)
+        self.commit(self.CODE)
+        words = check_pr.LINK_WORDS.split("|")
+        for extra in [*(f"{word} OTRO-3" for word in words), "Fixes EQ-2", "eq-3", "_EQ-3_",
+                      "skip EQ-2", "EQ-NEW", "FIXES: otro-3", "Fixes [OTRO-3](x)",
+                      "Fixes https://linear.app/a/issue/OTRO-3/fixes",
+                      "https://linear.app/a/issue/OTRO-3"]:
+            with self.subTest(extra):
+                self.assertIn("en la descripción", self.problems(link=f"Fixes EQ-2\r\n\r\n{extra}"))
+                self.assertIn("en el título", self.problems(title=extra))
+        self.assertIn("sobra «Fixes OTRO-3, OTRO-4 and OTRO-5»",
+                      self.problems(title="Fixes OTRO-3, OTRO-4 and OTRO-5"))
+        self.assertIn("en el nombre de la rama", self.problems(branch="ana/eq-2-puntos"))
+
+    def test_text_that_is_not_a_link_passes(self):
+        self.start_with(self.TESTS)
+        self.commit(self.CODE)
+        for text in ["fix: lee UTF-8", "C-1 y R-05", "Fixes EQ-N", "SEQ-3", "prefix OTRO-3"]:
+            with self.subTest(text):
+                self.assertEqual(self.problems(title=text), "")
+
+    def test_without_issue_no_link_is_allowed_even_if_accepted(self):
+        self.commit(self.CODE)
+        review = ExceptionTest.REVIEW | {"commit": {"oid": "pr"}}
+        self.assertEqual(self.problems("ninguna", link="", reviews=(review,)), "")
+        self.assertIn("sobra «Fixes EQ-2»", self.problems("ninguna", reviews=(review,)))
 
 
 if __name__ == "__main__":
