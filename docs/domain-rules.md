@@ -37,3 +37,7 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-30 | Las vidas restantes se ven arriba, en el centro | Confirmada | 5 |
 | R-31 | Las vidas se muestran solo con el número («3»), como la puntuación y el tiempo | Confirmada | 5 |
 | R-32 | Al terminar la partida, las vidas siguen visibles; muestran «0» si se perdieron todas | Confirmada | 5 |
+| R-33 | El juego se abre en el menú de inicio. De arriba abajo y centrados se ven el título «Arcade de monedas», el botón «Jugar» y el récord | Confirmada | 10 |
+| R-34 | «Jugar» abre una partida nueva. Aparece seleccionado y se activa con un clic o con Intro | Confirmada | 10 |
+| R-35 | El récord del menú se ve como «Récord: 12». Si aún no hay récord, «Récord: 0» | Confirmada | 10 |
+| R-36 | Con la partida terminada, Intro vuelve al menú, que muestra el récord actualizado. Antes de terminar, no hace nada | Confirmada | 10 |
