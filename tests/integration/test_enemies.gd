@@ -16,7 +16,10 @@ func before_each() -> void:
 	_main = MAIN.instantiate()
 	add_child_autofree(_main)
 	_player = _main.get_node("Player")
-	_enemies.assign(_main.find_children("*", "Enemy", true, false))
+	_enemies.assign([_main.get_node("TopEnemy"), _main.get_node("BottomEnemy")])
+	# El perseguidor se aparta más de lo que puede recorrer: aquí solo se prueban los que patrullan.
+	var chaser: Enemy = _main.get_node("ChasingEnemy")
+	chaser.position = Vector2(4000.0, 90.0)
 	# Las monedas salen al azar: se apartan donde no va nadie.
 	for coin: Node2D in _main.find_children("*", "Coin", true, false):
 		coin.position = CORNER

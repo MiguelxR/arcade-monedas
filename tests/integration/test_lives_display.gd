@@ -7,7 +7,7 @@ var _lives_label: Label
 
 
 ## No espera fotogramas: así el tiempo de la partida es solo el que simula cada test. El
-## jugador se queda en el centro, donde no llega ningún enemigo.
+## jugador se queda en el centro, donde ningún enemigo llega a tocarlo en estos tests.
 func before_each() -> void:
 	_main = MAIN.instantiate()
 	add_child_autofree(_main)

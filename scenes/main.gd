@@ -17,7 +17,7 @@ var _coin_sequence: CoinSequence = CoinSequence.new()
 var _is_paused: bool = false
 
 @onready var _player: Player = $Player
-@onready var _enemies: Array[Enemy] = [$TopEnemy, $BottomEnemy]
+@onready var _enemies: Array[Enemy] = [$TopEnemy, $BottomEnemy, $ChasingEnemy]
 @onready var _coin_layer: Node2D = $Coins
 @onready var _score_label: Label = $ScoreLabel
 @onready var _time_label: Label = $TimeLabel
@@ -62,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		_end_game()
 		return
 	for enemy: Enemy in _enemies:
-		enemy.advance(delta)
+		enemy.advance(delta, _player.position)
 		if enemy.get_rect().intersects(_player.get_rect()):
 			hit_player()
 

@@ -163,6 +163,9 @@ func _open_game() -> void:
 	_main = MAIN.instantiate()
 	add_child_autofree(_main)
 	_player = _main.get_node("Player")
+	# El perseguidor se aparta más de lo que puede recorrer, para que no golpee al jugador.
+	var chaser: Enemy = _main.get_node("ChasingEnemy")
+	chaser.position = Vector2(4000.0, 90.0)
 	var coins: Array[Coin] = _coins()
 	for i: int in coins.size():
 		coins[i].position = LAYOUT[i]
