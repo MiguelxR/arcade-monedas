@@ -4,11 +4,12 @@ name: Verificado
 # juego o si su informe de /verificar no tiene bloqueos. Un commit nuevo empieza sin estado, así que
 # un informe anterior no le sirve.
 #
-# Con estos eventos GitHub usa este archivo tal como está en main, no el de la PR. Solo ejecuta
-# scripts de main: nunca descargues aquí el código de la PR, porque el permiso de escritura quedaría
-# a su alcance.
+# Solo ejecuta scripts de main: nunca descargues aquí el código de la PR, porque el permiso de escritura
+# quedaría a su alcance. La cuenta del agente no puede cambiar este archivo. En una PR desde un fork, GitHub
+# no da permiso de escritura: se queda sin estado y no se puede fusionar.
+# No uses pull_request_target: GitHub lo bloquea en los repositorios públicos.
 on:
-  pull_request_target:
+  pull_request:
     # edited: al cambiar la rama de destino, el resultado puede ser otro.
     types: [opened, synchronize, reopened, edited]
   issue_comment:
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   # No se llama como el estado, para que GitHub no los confunda.
   publicar:
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    if: github.event_name == 'pull_request' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
