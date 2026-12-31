@@ -115,14 +115,17 @@ def run(name: str, command: list[str], must_contain: str = "",
     return passed
 
 
-def run_tool_tests() -> bool:
-    """Un proceso por archivo. La mitad del equipo queda libre: mutar.py y Godot abren otros."""
-    files = sorted(path.name for path in (ROOT / "tools").glob("test_*.py"))
+def run_together(steps: dict[str, list[str]]) -> bool:
+    """Pasos independientes. La mitad del equipo queda libre: mutar.py y Godot abren otros."""
     with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
-        return all(list(pool.map(
-            lambda file: run(f"Tests de los controles: {file}", [
-                sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", file]),
-            files)))
+        return all(list(pool.map(run, steps.keys(), steps.values())))
+
+
+def run_tool_tests() -> bool:
+    """Un proceso por archivo."""
+    files = sorted(path.name for path in (ROOT / "tools").glob("test_*.py"))
+    return run_together({f"Tests de los controles: {file}": [
+        sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", file] for file in files})
 
 
 def find_godot() -> str | None:
@@ -158,8 +161,11 @@ def main() -> int:
                project_problems(staged("show", ":project.godot"))),
         report("Cada script con su .uid", uid_problems(
             set(staged("ls-files", "-z", "--", *SOURCES).split("\0")[:-1]))),
-        run("Formato", ["gdformat", "--check", *SOURCES]),
-        run("Lint", ["gdlint", *SOURCES]),
+        run_together({
+            "Formato": ["gdformat", "--check", *SOURCES],
+            "Lint": ["gdlint", *SOURCES],
+            "Calidad": [sys.executable, "tools/calidad.py"],
+        }),
         run_godot("Importación", ["--import"]),
         run_godot("Tests", ["-s", "res://addons/gut/gut_cmdln.gd"], "All tests passed"),
     ]

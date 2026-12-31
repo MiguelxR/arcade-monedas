@@ -47,7 +47,9 @@ class PlayTest(unittest.TestCase):
         self.played.touch()
         self.files = {
             "project.godot": 'config_version=5\n[application]\nconfig/name="Juego"\n'
-                             'run/main_scene="res://main.tscn"\n',
+                             'run/main_scene="res://main.tscn"\n'
+                             # Una alternativa puede dejar avisos: no impiden jugarla.
+                             '[debug]\ngdscript/warnings/inferred_declaration=2\n',
             "main.gd": GAME.replace("PLAYED", self.played.as_posix()), "main.tscn": SCENE}
         for path, text in self.files.items():
             (self.project / path).write_text(text, encoding="utf-8", newline="\n")

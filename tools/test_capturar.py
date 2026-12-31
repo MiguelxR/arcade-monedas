@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import calidad
 import capturar
 import check
 
@@ -15,15 +16,11 @@ import check
 class CaptureCase(unittest.TestCase):
     """Con Godot de verdad y un proyecto temporal. Sin pantalla solo se prueban los errores."""
 
-    PROJECT = """config_version=5
-[debug]
-gdscript/warnings/untyped_declaration=2
-gdscript/warnings/unsafe_property_access=2
-gdscript/warnings/unsafe_method_access=2
-[rendering]
+    PROJECT = "config_version=5\n[debug]\n" + "".join(
+        f"gdscript/warnings/{name}=2\n" for name in calidad.WARNINGS) + """[rendering]
 renderer/rendering_method="gl_compatibility"
 """
-    SCRIPT = "extends Node2D\n@onready var _box: ColorRect = $Box\n"
+    SCRIPT = "extends Node2D\n@onready var _box: ColorRect = $Box\nfunc _ready() -> void:\n\t_box.show()\n"
     SCENE = """[gd_scene format=3]
 [ext_resource type="Script" path="res://main.gd" id="1"]
 [node name="Main" type="Node2D"]
