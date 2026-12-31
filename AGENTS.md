@@ -23,12 +23,15 @@ hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en v
 ## Probar este proyecto
 
 - Godot puede terminar con código 0 aunque un script no compile o falle: comprueba también que la
-  salida no tenga errores. `check.py`, `capturar.py` y `mutar.py` ya lo hacen.
+  salida no tenga errores. `check.py`, `capturar.py`, `mutar.py` y `probar.py` ya lo hacen.
 - En los tests de escenas, fija todas las posiciones. Las aleatorias pasaron en local y fallaron
   en el CI, y Godot cuenta como contacto que dos áreas se toquen por el borde.
 - El comportamiento se prueba en la escena, con fotogramas de 1/60 s.
 - Si cambia algo visible, captura la escena con `tools/capturar.py` (`-h` trae ejemplos) y mira la
   imagen. Los tests no vieron un texto ilegible.
+- Para dar a probar una regla, escribe las alternativas en un archivo fuera del repositorio y lanza
+  `tools/probar.py` (`-h` trae el formato) en segundo plano: jugar puede llevar minutos. Abre primero
+  el juego como está. Termina al cerrar las ventanas; si detienes el comando, pueden quedar abiertas.
 
 ## Límites
 
@@ -38,9 +41,9 @@ hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en v
 - `.github/`, `tools/`, `addons/` y la configuración de avisos de `project.godot` quedan
   fuera de las tareas del juego: son los controles que validan tu trabajo.
 - `assets/` contiene arte hecho a mano. Usa `ColorRect` como marcador si falta un sprite.
-- `user://` guarda el récord real y se comparte entre worktrees. `check.py`, `capturar.py` y
-  `mutar.py` usan una carpeta temporal; si ejecutas Godot de otra forma, define antes `APPDATA`
-  (en Linux, `XDG_DATA_HOME`) con una tuya.
+- `user://` guarda el récord real y se comparte entre worktrees. `check.py`, `capturar.py`,
+  `mutar.py` y `probar.py` usan una carpeta temporal; si ejecutas Godot de otra forma, define antes
+  `APPDATA` (en Linux, `XDG_DATA_HOME`) con una tuya.
 - Un test que termina una partida con puntos cambia antes la ruta del récord: GUT desde el editor
   escribe en la real, y `check.py` no detecta ese descuido.
 
