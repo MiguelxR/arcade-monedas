@@ -16,7 +16,8 @@ de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especifica
 hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.
 
 Una PR con código necesita además un informe de `/verificar` sin bloqueos sobre su último commit, y
-cada commit nuevo pide otro. Lo decide `tools/verificado.py`, y solo valen los informes que publica
+cada commit nuevo pide otro. Responde también por la mantenibilidad, con los criterios M-N que muestra
+`python tools/veredicto.py -h`. Lo decide `tools/verificado.py`, y solo valen los informes que publica
 la App `miguelxr-verificador`: no lo verifiques en la sesión que lo ha escrito.
 
 Las reglas de una issue y su especificación van en la misma PR: `/definir` la abre, en rojo, y

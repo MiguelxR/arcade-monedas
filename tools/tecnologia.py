@@ -1,4 +1,4 @@
-"""Lo que check_pr.py y verificado.py necesitan saber de este proyecto.
+"""Lo que check_pr.py, veredicto.py y verificado.py necesitan saber de este proyecto.
 
 En otro repositorio se escribe de nuevo.
 """
@@ -22,6 +22,15 @@ RULE_FILES = {
     "docs/domain-rules.md":
         r"\| (?P<rule>R-\d+) \|[^|]+\| (?P<state>[^|]+) \| (?P<issue>\d+) \|",
     "docs/issues.md": r"\| (?P<issue>\d+) \|(?:[^|]+\|){4}",
+}
+
+# Lo que los criterios de mantenibilidad de veredicto.py quieren decir aquí.
+MAINTAINABILITY = {
+    "M-2": "Las reglas del juego van en logic/: un valor o una condición que decide puntos, vidas, "
+           "tiempo o velocidad no va en scenes/, que solo conecta nodos con logic/.",
+    "M-4": "Una función que solo llaman los tests pasa calidad.py.",
+    "M-5": "En _process y _physics_process, calidad.py no ve lo que se crea dentro de un if ni los "
+           "bucles sobre listas que crecen. Un nodo que se quita necesita queue_free().",
 }
 
 

@@ -126,7 +126,7 @@ class VerifiedTest(unittest.TestCase):
 
     def test_reads_the_line_that_veredicto_writes(self):
         data = {"respuesta": [{"de": ["C-1"], "cumple": "sí", "test_detecta": "sí", "prueba": "x"}]}
-        text = veredicto.report(data, ["C-1"], HEAD)
+        text = veredicto.report(data, ["C-1"], HEAD, {})
         self.assert_result(0, "no tiene bloqueos", ["a.x"], [comment(body=text)])
 
     def test_an_incomplete_list_of_files_is_an_error(self):

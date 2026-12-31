@@ -24,6 +24,9 @@ SPEC = """
 Riesgo: ninguno.
 """
 HEAD = "a" * 40
+# Lo que cambia la PR, con su número de líneas en el commit. Ni el borrado ni la imagen tienen.
+CHANGED = {"codigo/a.x": 12, "codigo/borrado.x": None, "codigo/imagen.png": None, "docs/reglas.md": 9,
+           "controles/c.x": 9}
 
 
 def answer(names: str, cumple: str = "sí", detecta: str = "sí", extra: str = "") -> str:
@@ -33,12 +36,30 @@ def answer(names: str, cumple: str = "sí", detecta: str = "sí", extra: str = "
             f"prueba = '''Prueba de {names}.'''\n{extra}")
 
 
+def quality(name: str, cumple: str = "sí", prueba: str = "Se lee bien: codigo/a.x:12.") -> str:
+    return f"[[respuesta]]\nde = [\"{name}\"]\ncumple = \"{cumple}\"\nprueba = '''{prueba}'''\n"
+
+
+def quality_except(*names: str) -> str:
+    return "".join(quality(name) for name in veredicto.MAINTAINABILITY if name not in names)
+
+
+def quality_block(names: str = '"M-3"', where: str = "codigo/a.x:3") -> str:
+    return (f'[[bloqueo]]\nde = [{names}]\ndonde = "{where}"\n'
+            'consecuencia = "Otra moneda pide dos cambios."\nalternativa = "Una sola función."\n')
+
+
 def block(name: str, where: str = "codigo/a.x:3") -> str:
     return (f'[[bloqueo]]\nde = ["{name}"]\ndonde = "{where}"\nreproducir = "Paso 1.\\nPaso 2."\n'
             'esperado = "0"\nocurre = "5"\n')
 
 
 class VerdictTest(unittest.TestCase):
+    def setUp(self):
+        patch = mock.patch.object(veredicto.tecnologia, "PROTECTED", ("controles/",))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def run_tool(self, answers: str, *options: str, body: str = "**Issue:** 2. Puntos",
                  head: str = HEAD) -> str:
         """Devuelve lo que muestra o el motivo por el que se niega. Guarda lo que se publica."""
@@ -46,11 +67,16 @@ class VerdictTest(unittest.TestCase):
 
         def gh(*arguments: str) -> str:
             if arguments[:2] == ("pr", "view"):
-                return json.dumps({"body": body, "headRefOid": head})
+                return json.dumps({"body": body, "headRefOid": head,
+                                   "files": [{"path": path} for path in CHANGED]})
             self.published.append((arguments[:4], Path(arguments[4]).read_text(encoding="utf-8")))
             return "https://ejemplo/1\n"
 
         def git(*arguments: str) -> str:
+            if arguments[0] == "grep":
+                self.assertEqual(arguments[-1], HEAD)
+                return "".join(f"{HEAD}:{path}\0{count}\n"
+                               for path, count in (CHANGED | {"codigo/ajeno.x": 9}).items() if count)
             self.assertEqual(arguments, ("show", "origin/main:specs/2/spec.md"))
             return SPEC
 
@@ -68,8 +94,10 @@ class VerdictTest(unittest.TestCase):
         output.seek(0)
         return output.read()
 
-    def show(self, *answers: str, **options: str) -> str:
-        return self.run_tool("".join(answers), "--mostrar", **options)
+    def show(self, *answers: str, rest: str | None = None, **options: str) -> str:
+        """Con la mantenibilidad cumplida, si no se indica otra."""
+        rest = quality_except() if rest is None else rest
+        return self.run_tool("".join(answers) + rest, "--mostrar", **options)
 
     def assert_verdict(self, expected: str, shown: str) -> None:
         self.assertEqual(shown.split("\n")[0], f"**/verificar: {expected}** · commit {HEAD}")
@@ -108,12 +136,13 @@ class VerdictTest(unittest.TestCase):
                 ("«test_detecta» falta", rest.replace('test_detecta = "sí"\n', "")),
                 ("«prueba» falta", answer("C-1").replace("Prueba de C-1.", " ")),
                 ("«cumple» es", answer("C-1", "casi")),
-                ("con dos corchetes", rest.replace("[[respuesta]]", "[respuesta]")),
-                ("con dos corchetes", "respuesta = 1"),
                 ("«donde» es archivo:línea", rest + block("R-05", "codigo/a.x")),
                 ("no se puede leer", "de = [")]:
             with self.subTest(problem):
                 self.assertIn(problem, self.show(answers))
+        for answers in [answer("C-1").replace("[[respuesta]]", "[respuesta]"), "respuesta = 1"]:
+            with self.subTest(answers):
+                self.assertIn("con dos corchetes", self.show(answers, rest=""))
         for field in ("de", "donde", "reproducir", "esperado", "ocurre"):
             with self.subTest(field):
                 without = "".join(line for line in block("R-05").splitlines(keepends=True)
@@ -138,6 +167,9 @@ class VerdictTest(unittest.TestCase):
 - **C-1 a C-3, I-1:** Prueba de C-3 C-1 C-2 I-1.
 - **I-2, no se cumple:** Prueba de I-2.
 
+**Mantenibilidad:** se cumplen M-1 nombres (`codigo/a.x:12`), M-2 sitio (`codigo/a.x:12`), \
+M-3 abstracción (`codigo/a.x:12`), M-4 nada de sobra (`codigo/a.x:12`), M-5 crecimiento (`codigo/a.x:12`).
+
 **Observaciones:**
 
 - Una
@@ -161,9 +193,81 @@ Este informe no vale para commits posteriores.
         self.assertIn("**C-1, `test_a` espera 0:** Prueba de C-1.", shown)
         self.assertIn("sobra «criterio»", self.show(named))
 
+    def test_every_maintainability_criterion_needs_its_own_answer(self):
+        fast = answer("C-1", extra='criterio = "`test_a` espera 0"\n')
+        for body, rest in [("**Issue:** 2. Puntos", answer("C-1 C-2 C-3 I-1 I-2")),
+                           ("**Issue:** ninguna", fast)]:
+            for name in veredicto.MAINTAINABILITY:
+                with self.subTest(name, body=body):
+                    self.assertIn(f"falta la respuesta de {name}",
+                                  self.show(rest, rest=quality_except(name), body=body))
+            together = quality("M-1").replace('"M-1"', '"M-1", "M-2"')
+            self.assertIn("cada M-N va solo",
+                          self.show(rest, together, rest=quality_except("M-1", "M-2"), body=body))
+        self.assertIn("«cumple» es «sí», «no», «no aplica»",
+                      self.show(rest, quality("M-1", "sin comprobar"), rest=quality_except("M-1")))
+        self.assertIn("«cumple» es", self.show(answer("C-1", "no aplica")))
+
+    def test_maintainability_cites_a_line_of_the_changed_code(self):
+        rest = answer("C-1 C-2 C-3 I-1 I-2")
+        for cited, accepted in [
+                ("codigo/a.x:1", True), ("codigo/a.x:12", True), ("`codigo/a.x:3-5`", True),
+                ("como codigo/ajeno.x:2, en codigo/a.x:3", True),
+                ("todo bien", False), ("codigo/a.x", False), ("codigo/a.x:0", False),
+                ("codigo/a.x:13", False), ("a.x:3", False), ("otro/codigo/a.x:3", False),
+                ("codigo/ajeno.x:2", False), ("codigo/borrado.x:1", False), ("docs/reglas.md:1", False),
+                ("controles/c.x:1", False)]:
+            with self.subTest(cited):
+                shown = self.show(rest, quality("M-2", prueba=cited), rest=quality_except("M-2"))
+                self.assertEqual("M-2: «prueba» no cita" not in shown, accepted, shown)
+                if accepted:
+                    self.assert_verdict("SIN BLOQUEOS", shown)
+        failed = rest + quality("M-3", "no", "todo mal") + quality_block()
+        self.assertIn("M-3: «prueba» no cita", self.show(failed, rest=quality_except("M-3")))
+
+    def test_not_applicable_needs_only_its_reason(self):
+        rest = answer("C-1 C-2 C-3 I-1 I-2")
+        shown = self.show(rest, quality("M-5", "no aplica", "Solo cambia un texto."),
+                          rest=quality_except("M-5"))
+        self.assert_verdict("SIN BLOQUEOS", shown)
+        self.assertIn("- **M-5 crecimiento, no aplica:** Solo cambia un texto.", shown)
+        self.assertIn("«prueba» falta", self.show(
+            rest, quality("M-5", "no aplica", " "), rest=quality_except("M-5")))
+
+    def test_a_maintainability_no_blocks_with_its_harm(self):
+        failed = answer("C-1 C-2 C-3 I-1 I-2") + quality("M-3", "no", "Copia: codigo/a.x:3.")
+        rest = quality_except("M-3")
+        shown = self.show(failed, quality_block(), rest=rest)
+        self.assert_verdict("CON BLOQUEOS", shown)
+        self.assertIn("""- `codigo/a.x:3` (M-3)
+  - **Consecuencia:** Otra moneda pide dos cambios.
+  - **Alternativa:** Una sola función.
+""", shown)
+        self.assertIn("- **M-3 abstracción, no se cumple:** Copia: codigo/a.x:3.", shown)
+        self.assertIn("falta el bloqueo de M-3", self.show(failed, rest=rest))
+        self.assertIn("hay un bloqueo de M-3", self.show(answer("C-1 C-2 C-3 I-1 I-2"), quality_block()))
+        self.assertIn("«consecuencia» falta", self.show(failed, block("M-3"), rest=rest))
+        for field in ("consecuencia", "alternativa"):
+            without = "".join(line for line in quality_block().splitlines(keepends=True)
+                              if not line.startswith(field))
+            with self.subTest(field):
+                self.assertIn(f"«{field}» falta", self.show(failed, without, rest=rest))
+        for where in ("codigo/ajeno.x:2", "codigo/a.x:13", "en codigo/a.x:3"):
+            with self.subTest(where):
+                self.assertIn("«donde» no es una línea",
+                              self.show(failed, quality_block(where=where), rest=rest))
+        self.assertIn("cada M-N va solo", self.show(failed, quality_block('"M-3", "C-1"'), rest=rest))
+
+    def test_help_explains_every_maintainability_criterion(self):
+        with mock.patch.object(veredicto.tecnologia, "MAINTAINABILITY", {"M-2": "Lo propio."}):
+            shown = veredicto.criteria_help()
+        for name in veredicto.MAINTAINABILITY:
+            self.assertIn(f"{name}, ", shown)
+        self.assertIn("Lo propio.", shown)
+
     def test_publishes_only_the_verified_commit(self):
-        answers = answer("C-1 C-2 C-3 I-1 I-2")
-        shown = self.show(answers)
+        answers = answer("C-1 C-2 C-3 I-1 I-2") + quality_except()
+        shown = self.show(answers, rest="")
         self.assertEqual(self.published, [])
         self.assertIn("https://ejemplo/1", self.run_tool(answers))
         self.assertEqual(self.published, [(("pr", "comment", "7", "--body-file"), shown)])

@@ -15,17 +15,7 @@ import re
 import sys
 
 import tecnologia
-from veredicto import CLEAN, VERDICTS, gh, heading
-
-# Lo que no lleva código del producto, además de tecnologia.PROTECTED. Lo desconocido cuenta como
-# código.
-DOCUMENTS = ("specs/", "docs/", "README.md")
-
-
-def is_code(file: str) -> bool:
-    """Una carpeta acaba en «/» y vale para lo que contiene; un archivo, solo para sí mismo."""
-    return not any(file == path or path.endswith("/") and file.startswith(path)
-                   for path in (*DOCUMENTS, *tecnologia.PROTECTED))
+from veredicto import CLEAN, VERDICTS, gh, heading, is_code
 
 
 def read_report(comment: dict) -> tuple[str, str] | None:
