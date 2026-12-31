@@ -25,9 +25,11 @@ cualquier texto, también de varias líneas:
 
     [[respuesta]]                 # Una por cada M-N, también en la vía rápida.
     de = ["M-1"]
-    cumple = "sí"                 # "sí", "no" o "no aplica", si la PR no cambia código de ese tipo.
+    cumple = "sí"                 # "sí" o "no". "no aplica", solo si la PR no cambia ninguna línea
+                                  # de código que se pueda citar: borra archivos, cambia imágenes...
     prueba = '''Qué se ha mirado, con un ruta/archivo:12, al menos, del código que cambia la PR. Si no
-    aplica, el motivo. De las que se cumplen, el informe solo enseña la primera línea citada.'''
+    hay nada de ese tipo, se cumple: cita dónde se ha mirado. Si no aplica, el motivo. De las que se
+    cumplen, el informe solo enseña la primera línea citada.'''
 
     [[bloqueo]]                   # El de un M-N lleva otros campos.
     de = ["M-3"]
@@ -182,6 +184,9 @@ def citation_problems(data: dict, lines: dict[str, int]) -> list[str]:
     problems = [f"{answer['de'][0]}: «prueba» no cita ningún archivo:línea del código que cambia la PR"
                 for answer in data.get("respuesta", []) if is_maintainability(answer)
                 and answer["cumple"] != NOT_APPLICABLE and not cited_lines(answer["prueba"], lines)]
+    problems += [f"{answer['de'][0]}: «{NOT_APPLICABLE}» no vale, porque la PR cambia código que se puede "
+                 f"citar: responde «{YES}» o «{NO}» y cita en «prueba» un archivo:línea de ese código"
+                 for answer in data.get("respuesta", []) if lines and answer["cumple"] == NOT_APPLICABLE]
     return problems + [f"bloqueo de {block['de'][0]}: «donde» no es una línea del código que cambia la PR"
                        for block in data.get("bloqueo", []) if is_maintainability(block)
                        and cited_lines(block["donde"], lines) != [block["donde"]]]

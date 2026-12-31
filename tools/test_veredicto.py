@@ -225,14 +225,23 @@ Este informe no vale para commits posteriores.
         failed = rest + quality("M-3", "no", "todo mal") + quality_block()
         self.assertIn("M-3: «prueba» no cita", self.show(failed, rest=quality_except("M-3")))
 
-    def test_not_applicable_needs_only_its_reason(self):
+    def test_not_applicable_is_refused_with_code_to_cite(self):
         rest = answer("C-1 C-2 C-3 I-1 I-2")
-        shown = self.show(rest, quality("M-5", "no aplica", "Solo cambia un texto."),
-                          rest=quality_except("M-5"))
-        self.assert_verdict("SIN BLOQUEOS", shown)
-        self.assertIn("- **M-5 crecimiento, no aplica:** Solo cambia un texto.", shown)
-        self.assertIn("«prueba» falta", self.show(
-            rest, quality("M-5", "no aplica", " "), rest=quality_except("M-5")))
+        for reason in ("no toca", "No toca codigo/a.x:3."):
+            with self.subTest(reason):
+                shown = self.show(rest, quality("M-5", "no aplica", reason), rest=quality_except("M-5"))
+                self.assertIn("M-5: «no aplica» no vale", shown)
+                self.assertIn("responde «sí» o «no» y cita", shown)
+
+    def test_not_applicable_without_code_to_cite_needs_only_its_reason(self):
+        rest = answer("C-1 C-2 C-3 I-1 I-2")
+        # Quedan un borrado, una imagen, un documento y un control.
+        with mock.patch.dict(CHANGED, {"codigo/a.x": None}):
+            shown = self.show(rest, rest="".join(
+                quality(name, "no aplica", "Solo borra.") for name in veredicto.MAINTAINABILITY))
+            self.assert_verdict("SIN BLOQUEOS", shown)
+            self.assertIn("- **M-5 crecimiento, no aplica:** Solo borra.", shown)
+            self.assertIn("«prueba» falta", self.show(rest, quality("M-5", "no aplica", " ")))
 
     def test_a_maintainability_no_blocks_with_its_harm(self):
         failed = answer("C-1 C-2 C-3 I-1 I-2") + quality("M-3", "no", "Copia: codigo/a.x:3.")
