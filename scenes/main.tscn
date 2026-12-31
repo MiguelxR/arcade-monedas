@@ -21,6 +21,10 @@ position = Vector2(40, 45)
 [node name="BottomEnemy" parent="." instance=ExtResource("3")]
 position = Vector2(280, 135)
 
+[node name="ChasingEnemy" parent="." instance=ExtResource("3")]
+position = Vector2(312, 8)
+is_chaser = true
+
 [node name="Player" parent="." instance=ExtResource("1")]
 position = Vector2(160, 90)
 
