@@ -13,5 +13,5 @@ minutos dedicados y las rondas de cambios.
 | 6 | Guardar récord | Superarlo lo actualiza; empatar o quedar por debajo, no; se conserva al reiniciar | R-11, R-12, R-28 | Factoría |
 | 7 | Pausa | En pausa no cambian el tiempo, los enemigos ni la invulnerabilidad | R-13, R-25 | Factoría |
 | 8 | Moneda especial | Suma 5 y aparece con la frecuencia definida | R-14, R-15, R-26 | Factoría |
-| 9 | Dificultad creciente | A los 15 s la velocidad es 1,1 veces la inicial; a los 30 s, 1,2 | R-16 | Reserva |
+| 9 | Dificultad creciente | A los 10 s la velocidad es 1,3 veces la inicial; a los 20 s, 1,6 | R-16 | Reserva |
 | 10 | Menú de inicio | «Jugar» abre una partida nueva; se muestra el récord | R-29 | Reserva |
