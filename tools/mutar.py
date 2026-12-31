@@ -166,6 +166,12 @@ def project_files() -> list[str]:
     return sorted(path for path in set(listed) if (check.ROOT / path).is_file())
 
 
+def copy_project(paths: list[str], copy: Path) -> None:
+    for path in paths:
+        (copy / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(check.ROOT / path, copy / path)
+
+
 def read(path: str) -> str:
     return (check.ROOT / path).read_text(encoding="utf-8")
 
@@ -246,9 +252,7 @@ def run_breaks(breaks: list[Break], paths: list[str]) -> list[Result]:
     """Una copia del proyecto para cada rotura simultánea. Se para si la suite ya falla sin roturas."""
     with tempfile.TemporaryDirectory() as folder:
         first, *others = copies = [Path(folder, str(i)) for i in range(min(COPIES, len(breaks)))]
-        for path in paths:
-            (first / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(check.ROOT / path, first / path)
+        copy_project(paths, first)
         prepare_project(first)
         for copy in others:
             shutil.copytree(first, copy)
