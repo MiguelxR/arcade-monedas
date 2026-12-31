@@ -47,6 +47,7 @@ class FakeTechnology:
     LINEAR_TEAM = "EQ"
     PROTECTED = ("controles/", "NORMAS.md")
     TEST_FILES = [":(glob)pruebas/**/*.txt"]
+    RULE_FILES = {"docs/normas.txt": "", "docs/tareas.txt": ""}
 
     @staticmethod
     def tests_in(path: str, source: str) -> list[tuple[str, str]]:
@@ -57,6 +58,14 @@ class FakeTechnology:
     @staticmethod
     def cited_tests(text: str) -> list[str]:
         return re.findall(r"«([^»]+ > [^»]+)»", text)
+
+    @staticmethod
+    def rules_in(path: str, source: str, issue: str) -> tuple[list[str], dict[str, str], list[str]]:
+        """Una regla es una línea «nombre issue: contenido». «?» indica que no está confirmada."""
+        lines = source.split("\n")
+        rows = {line.split()[0]: line for line in lines if re.match(rf"\S+ {issue}: ", line)}
+        return ([line for line in lines if line not in rows.values()], rows,
+                [f"{name} sin confirmar" for name, line in rows.items() if "?" in line])
 
     @staticmethod
     def main_file(file: str) -> str:
@@ -96,6 +105,7 @@ class PullRequestTest(ProcessCase):
         os.chdir(folder.name)
         self.git("init", "-q", "-b", "main")
         self.commit({"specs/2/spec.md": SPEC, "codigo/jugador.x": "código\n" * 9})
+        self.first = self.last_commit()
         self.git("checkout", "-q", "-b", "pr")
 
     def git(self, *arguments: str) -> str:
@@ -116,11 +126,15 @@ class PullRequestTest(ProcessCase):
 
     def problems(self, issue: str = "2. Puntos", cited: str = "", link: str = "Fixes EQ-2",
                  title: str = "x", branch: str = "pr", reviews: tuple = ()) -> str:
+        return "\n".join(self.check(issue, cited, link, title, branch, reviews)[1])
+
+    def check(self, issue: str, cited: str = "", link: str = "", title: str = "x",
+              branch: str = "pr", reviews: tuple = ()) -> tuple[str, list[str]]:
         cited = cited or self.last_commit("main", "specs/2/spec.md")
         pull = {"body": f"**Issue:** {issue}\r\n**Especificación (commit):** `{cited}` (`a.md`)\r\n"
                         f"\r\n{link}\r\n\r\n## Qué cambia\r\n",
                 "title": title, "headRefName": branch, "reviews": list(reviews)}
-        return "\n".join(check_pr.check(pull, "pr", "main")[1])
+        return check_pr.check(pull, "pr", "main")
 
     def start_with(self, files: dict[str, str]) -> None:
         """La rama de la PR parte de una base que ya tiene estos archivos."""
@@ -169,6 +183,91 @@ class PullRequestTest(ProcessCase):
         self.assertEqual(self.problems("3. Otra", link="Part of EQ-3"), "")
         self.commit({"docs/reglas.md": "R-99"})
         self.assertIn("specs/3/spec.md no está en main", self.problems("3. Otra"))
+
+    RULES = {"docs/normas.txt": "Normas\nN-1 2: a\nN-2 3: b\nN-3 3: c\n",
+             "docs/tareas.txt": "T-2 2: x\nT-3 3: y\n"}
+    NEW_RULES = {"docs/normas.txt": "Normas\nN-1 2: a\nN-2 3: B\nN-4 3: d\n",
+                 "docs/tareas.txt": "T-2 2: x\nT-3 3: Y\n"}
+    CHANGES = "N-2 (cambia), N-3 (desaparece), N-4 (nueva), T-3 (cambia)"
+
+    def check_rules(self) -> tuple[str, str]:
+        kind, problems = self.check("3. Otra", link="Part of EQ-3")
+        return kind, "\n".join(problems)
+
+    def test_rules_and_their_spec_pass_together_and_are_named(self):
+        for before in [{}, {"specs/3/spec.md": SPEC}]:
+            with self.subTest(before):
+                self.start_with(self.RULES | before)
+                self.commit(self.NEW_RULES | {"specs/3/spec.md": SPEC + "\nNueva.\n"})
+                self.assertEqual(self.check_rules(),
+                                 (f"especificación y reglas de la issue 3: {self.CHANGES}", ""))
+
+    def test_rules_are_compared_with_the_common_commit(self):
+        self.start_with(self.RULES)
+        self.commit(self.NEW_RULES | {"specs/3/spec.md": SPEC})
+        self.git("checkout", "-q", "main")
+        self.commit({"docs/normas.txt": self.RULES["docs/normas.txt"].replace("2: a", "2: A")})
+        self.assertEqual(self.check_rules()[1], "")
+
+    def test_rules_alone_wait_for_their_spec(self):
+        for before in [{}, {"specs/3/spec.md": SPEC}]:
+            with self.subTest(before):
+                self.start_with(self.RULES | before)
+                self.commit(self.NEW_RULES)
+                kind, problems = self.check_rules()
+                self.assertEqual(kind, f"reglas de la issue 3: {self.CHANGES}")
+                self.assertRegex(problems, r"^falta la especificación: añade specs/3/spec\.md.*$")
+
+    def test_only_the_rules_of_the_issue_can_change(self):
+        self.start_with(self.RULES)
+        rules = self.RULES["docs/normas.txt"]
+        for before, after, line in [("N-1 2: a", "N-1 2: A", "+N-1 2: A"),
+                                    ("N-1 2: a\n", "", "-N-1 2: a"),
+                                    ("N-1 2: a", "N-1 3: a", "-N-1 2: a"),
+                                    ("N-2 3: b", "N-2 2: b", "+N-2 2: b"),
+                                    ("Normas", "Notas", "+Notas")]:
+            for spec in [{}, {"specs/3/spec.md": SPEC}]:
+                with self.subTest(after, spec=bool(spec)):
+                    self.git("checkout", "-q", "-B", "pr", "main")
+                    self.commit({"docs/normas.txt": rules.replace(before, after)} | spec)
+                    self.assertIn(f"no «{line}»", self.check_rules()[1])
+
+    def test_rules_must_be_confirmed(self):
+        self.start_with(self.RULES | {"docs/normas.txt": "N-2 3: ?\n"})
+        # También si la que falta por confirmar no cambia en la PR.
+        self.commit({"docs/tareas.txt": self.NEW_RULES["docs/tareas.txt"],
+                     "specs/3/spec.md": SPEC})
+        self.assertEqual(self.check_rules()[1], "N-2 sin confirmar")
+
+    def test_spec_and_rules_with_any_other_file_fail(self):
+        wider = SPEC.replace("- `codigo/suma.x` (nuevo)", "- `codigo/a.x`\n- `specs/3/spec.md`")
+        for before in [{}, {"specs/3/spec.md": wider}]:
+            for rules in [{}, self.NEW_RULES]:
+                with self.subTest(amends=bool(before), rules=bool(rules)):
+                    self.git("checkout", "-q", "-B", "main", self.first)
+                    self.start_with(self.RULES | before)
+                    self.commit(rules | {"specs/3/spec.md": wider + "\nNueva.\n", "codigo/a.x": ""})
+                    self.assertIn("specs/3/spec.md va en una PR que, además, solo puede cambiar",
+                                  self.check_rules()[1])
+
+    def test_code_cannot_change_the_rules(self):
+        wider = SPEC.replace("- `codigo/suma.x` (nuevo)", "- `codigo/suma.x`\n- `docs/normas.txt`")
+        self.start_with(self.RULES | self.TESTS | {"specs/2/spec.md": wider})
+        self.commit(self.CODE | {"docs/normas.txt": self.NEW_RULES["docs/normas.txt"]})
+        self.assertEqual(self.problems(),
+                         "docs/normas.txt tiene las reglas: una PR de código no las cambia")
+        self.assertIn("docs/normas.txt tiene las reglas: quítalo",
+                      "".join(check_pr.spec_problems(wider)))
+
+    def test_rules_without_issue_are_decided_by_the_maintainer(self):
+        self.start_with(self.RULES)
+        self.commit(self.NEW_RULES)
+        review = ExceptionTest.REVIEW | {"commit": {"oid": "pr"}}
+        for extra in [{}, {"specs/3/spec.md": SPEC}]:
+            with self.subTest(extra):
+                self.commit(extra | {"docs/tareas.txt": f"{len(extra)}"})
+                self.assertIn("@jefe", self.problems("ninguna", link=""))
+                self.assertEqual(self.problems("ninguna", link="", reviews=(review,)), "")
 
     def test_spec_that_cannot_be_checked_fails(self):
         self.commit({"specs/3/spec.md": "| C-1 | Suma 1 | R-05 | A mano |\n"})
