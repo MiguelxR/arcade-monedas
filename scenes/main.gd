@@ -3,6 +3,7 @@ extends Node2D
 
 const COIN_SCENE: PackedScene = preload("res://scenes/coin.tscn")
 const COIN_COUNT: int = 5
+const MENU_PATH: String = "res://scenes/menu.tscn"
 
 ## Los tests la cambian antes de empezar la partida para no tocar el récord real.
 var high_score_path: String = HighScoreFile.DEFAULT_PATH
@@ -35,8 +36,16 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key.keycode != KEY_P or not key.pressed or key.echo or _is_over():
+	if not key.pressed or key.echo:
 		return
+	if _is_over():
+		if key.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			get_tree().change_scene_to_file(MENU_PATH)
+	elif key.keycode == KEY_P:
+		_toggle_pause()
+
+
+func _toggle_pause() -> void:
 	_is_paused = not _is_paused
 	_player.set_physics_process(not _is_paused)
 	_pause_label.visible = _is_paused
