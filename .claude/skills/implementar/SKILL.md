@@ -51,7 +51,8 @@ confirmada, o el arreglo exige rediseñar, para y pide una issue.
 - `python tools/check.py` pasa.
 - Cada línea del diff contra `origin/main` responde a un criterio o al bug.
 - La PR está abierta contra `main` con la plantilla completa: el último commit de `main` que
-  cambió la especificación («vía rápida» si es un bug) y, en «Qué debe probar una persona», pasos
+  cambió la especificación («vía rápida» si es un bug), el enlace `Fixes ARC-<número>` (ninguno si
+  es un bug) y, en «Qué debe probar una persona», pasos
   concretos para probarlo.
 - El CI está en verde, salvo `controles` en la vía rápida, que espera al mantenedor. Si falla,
   corrige la causa: relanzarlo oculta un test inestable.

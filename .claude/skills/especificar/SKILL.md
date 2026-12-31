@@ -50,5 +50,5 @@ Para también si la issue necesita código de otra que aún no está en `main`.
 ## Terminado
 
 La PR está abierta contra `main` y el CI está en verde. La descripción sigue la plantilla de PR,
-con «esta PR» como especificación, y destaca las interpretaciones que se aprueban al fusionar.
+con «esta PR» como especificación y `Part of ARC-<número>` como enlace, y destaca las interpretaciones que se aprueban al fusionar.
 Responde con el enlace; la fusión y la implementación quedan para el mantenedor.

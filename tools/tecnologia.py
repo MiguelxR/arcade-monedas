@@ -5,6 +5,8 @@ import re
 from check import TEXT_OR_COMMENT
 
 MAINTAINER = "MiguelxR"
+# Prefijo de las issues en Linear: la issue N es la ARC-N.
+LINEAR_TEAM = "ARC"
 # Lo que valida el trabajo del agente. Solo cambia en una PR sin especificación.
 PROTECTED = (".github/", "tools/", "addons/", ".claude/", "AGENTS.md", "CLAUDE.md",
              ".gutconfig.json", "requirements-dev.txt")
