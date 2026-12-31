@@ -39,6 +39,7 @@ from pathlib import Path
 import check_pr
 
 YES, NO, PENDING = STATES = ("sí", "no", "sin comprobar")
+CLEAN, BLOCKED, INCOMPLETE = VERDICTS = ("SIN BLOQUEOS", "CON BLOQUEOS", "INCOMPLETA")
 MAX_OBSERVATIONS = 3
 BLOCK_FIELDS = ("de", "donde", "reproducir", "esperado", "ocurre")
 
@@ -102,8 +103,13 @@ def answer_problems(data: dict, expected: list[str]) -> list[str]:
 
 def verdict(data: dict) -> str:
     if data.get("bloqueo"):
-        return "CON BLOQUEOS"
-    return "INCOMPLETA" if ids_with(data, PENDING) else "SIN BLOQUEOS"
+        return BLOCKED
+    return INCOMPLETE if ids_with(data, PENDING) else CLEAN
+
+
+def heading(verdict: str, commit: str) -> str:
+    """Primera línea del informe. verificado.py lo reconoce por ella."""
+    return f"**/verificar: {verdict}** · commit {commit}"
 
 
 def label(names: list[str]) -> str:
@@ -146,7 +152,7 @@ def report(data: dict, expected: list[str], commit: str) -> str:
         for kind, noun in (("C-", "criterios"), ("I-", "interpretaciones (I-N)"))
         if (total := sum(name.startswith(kind) for name in expected)))
     sections = [
-        f"**/verificar: {verdict(data)}** · commit {commit}",
+        heading(verdict(data), commit),
         "" if blocks or observations or pending else "Sin hallazgos.",
         "\n".join(["**Bloquean:**", "", *blocks]) if blocks else "",
         "\n".join([f"**Criterios:** se cumplen {count}.", "", *criteria]),

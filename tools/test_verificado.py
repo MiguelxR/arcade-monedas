@@ -1,0 +1,147 @@
+"""Tests de tools/verificado.py. Se copian con él: no usan nada del proyecto ni salen a internet."""
+
+import contextlib
+import io
+import json
+import subprocess
+import unittest
+from unittest import mock
+
+import veredicto
+import verificado
+
+HEAD, OLD = "a" * 40, "b" * 40
+APP = "revisor[bot]"
+
+
+def comment(verdict: str = "SIN BLOQUEOS", commit: str = HEAD, **changes: object) -> dict:
+    return {"user": {"login": APP}, "created_at": "2026-01-01T10:00:00Z",
+            "updated_at": "2026-01-01T10:00:00Z",
+            "body": f"**/verificar: {verdict}** · commit {commit}\n\nSin hallazgos.\n"} | changes
+
+
+class VerifiedTest(unittest.TestCase):
+    def setUp(self):
+        for name, value in [("PROTECTED", ("controles/", "AGENTS.md")), ("VERIFIER", "revisor")]:
+            patch = mock.patch.object(verificado.tecnologia, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_tool(self, files: list[str | dict], comments: list[dict], commit: str = HEAD,
+                 base: str = "main", missing: int = 0) -> tuple[int, str]:
+        """Código de salida y lo que escribe, con las listas de la API en páginas de dos."""
+        files = [{"filename": file} if isinstance(file, str) else file for file in files]
+        pull = {"head": {"sha": HEAD}, "changed_files": len(files) + missing,
+                "base": {"ref": base, "repo": {"default_branch": "main"}}}
+
+        def gh(*arguments: str) -> str:
+            self.assertEqual(arguments[0], "api")
+            path = arguments[-1].partition("?")[0]
+            if path.endswith("/pulls/7"):
+                return json.dumps(pull)
+            self.assertEqual(arguments[1:3], ("--paginate", "--slurp"))
+            items = {"files": files, "comments": comments}[path.rpartition("/")[2]]
+            return json.dumps([items[start:start + 2] for start in range(0, len(items), 2)])
+
+        output = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with (mock.patch.object(verificado, "gh", gh), contextlib.redirect_stdout(output),
+              mock.patch("sys.argv", ["verificado.py", "7", commit])):
+            code = verificado.main()
+        output.seek(0)
+        return code, output.read()
+
+    def assert_result(self, code: int, reason: str, *arguments: object, **options: object) -> None:
+        found, shown = self.run_tool(*arguments, **options)
+        self.assertEqual(found, code, shown)
+        self.assertIn(reason, shown)
+        self.assertEqual(shown.count("\n"), 1)
+        self.assertLessEqual(len(shown.strip()), 140)
+
+    def assert_invalid(self, **changes: object) -> None:
+        self.assert_result(1, "no hay informe", ["a.x"], [comment(**changes)])
+
+    def test_without_code_needs_no_report(self):
+        self.assert_result(0, "No cambia código", [
+            "specs/7/spec.md", "docs/reglas.md", "README.md", "controles/a.x", "AGENTS.md"], [])
+
+    def test_any_other_file_is_code(self):
+        for file in ["codigo/a.x", "nuevo", "codigo/docs/a.md", "README.md.x", "AGENTS.md/a.x",
+                     "docs.x", "Docs/a.md"]:
+            with self.subTest(file):
+                self.assert_result(1, "no hay informe", ["docs/a.md", "docs/b.md", file], [])
+
+    def test_a_moved_file_counts_in_both_paths(self):
+        for new, old in [("docs/a.x", "codigo/a.x"), ("codigo/a.x", "docs/a.x")]:
+            with self.subTest(new):
+                self.assert_result(1, "no hay informe", [
+                    {"filename": new, "previous_filename": old}], [])
+
+    def test_code_with_a_clean_report_passes(self):
+        self.assert_result(0, "no tiene bloqueos", ["a.x"], [comment()])
+
+    def test_blocked_or_incomplete_report_fails(self):
+        for verdict in ("CON BLOQUEOS", "INCOMPLETA"):
+            with self.subTest(verdict):
+                self.assert_result(1, verdict, ["a.x"], [comment(verdict)])
+
+    def test_the_last_valid_report_decides(self):
+        blocked, person = comment("CON BLOQUEOS"), {"user": {"login": "alguien"}}
+        self.assert_result(1, "CON BLOQUEOS", ["a.x"], [comment(), comment(), blocked])
+        self.assert_result(0, "no tiene bloqueos", ["a.x"], [blocked, blocked, comment()])
+        self.assert_result(1, "CON BLOQUEOS", ["a.x"], [blocked, comment(**person)])
+
+    def test_code_without_report_fails(self):
+        self.assert_result(1, "no hay informe", ["a.x"], [])
+
+    def test_report_of_another_commit_fails(self):
+        self.assert_result(1, "otro commit", ["a.x"], [comment(commit=OLD)])
+
+    def test_only_the_last_commit_passes(self):
+        self.assert_result(1, "ya no es el último", ["docs/a.md"], [], commit=OLD)
+        self.assert_result(1, "ya no es el último", ["a.x"], [comment(commit=OLD)], commit=OLD)
+
+    def test_another_base_fails(self):
+        self.assert_result(1, "no va contra main", ["docs/a.md"], [], base="otra")
+
+    def test_only_the_app_publishes_reports(self):
+        # Sin corchetes puede ser una persona. Una cuenta borrada llega sin usuario.
+        for user in [{"login": "revisor"}, {"login": "alguien"}, {"login": "otra[bot]"}, None]:
+            with self.subTest(user):
+                self.assert_invalid(user=user)
+
+    def test_an_edited_report_is_not_valid(self):
+        self.assert_invalid(updated_at="2026-01-01T10:00:01Z")
+
+    def test_the_first_line_is_exact(self):
+        line = f"**/verificar: SIN BLOQUEOS** · commit {HEAD}"
+        for body in [None, "", f"\n{line}", f"> {line}", f"{line} ", f"{line}\r\n", f"x\n{line}",
+                     line.replace("SIN", "Sin"), line.replace("SIN BLOQUEOS", "APROBADA")]:
+            with self.subTest(body):
+                self.assert_invalid(body=body)
+
+    def test_the_report_cites_the_full_commit(self):
+        for commit in [HEAD[:7], HEAD[:39], HEAD.upper(), "z" * 40]:
+            with self.subTest(commit):
+                self.assert_invalid(commit=commit)
+
+    def test_reads_the_line_that_veredicto_writes(self):
+        data = {"respuesta": [{"de": ["C-1"], "cumple": "sí", "test_detecta": "sí", "prueba": "x"}]}
+        text = veredicto.report(data, ["C-1"], HEAD)
+        self.assert_result(0, "no tiene bloqueos", ["a.x"], [comment(body=text)])
+
+    def test_an_incomplete_list_of_files_is_an_error(self):
+        with self.assertRaisesRegex(SystemExit, "1 de los 2 archivos"):
+            self.run_tool(["docs/a.md"], [], missing=1)
+
+    def test_a_failure_of_the_api_is_an_error(self):
+        # Aunque gh haya escrito una parte antes de fallar.
+        failed = subprocess.CompletedProcess([], 1, stdout="[[]]")
+        with (mock.patch.object(veredicto.subprocess, "run", return_value=failed),
+              mock.patch("sys.argv", ["verificado.py", "7", HEAD]),
+              contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")),
+              self.assertRaisesRegex(SystemExit, "FALLA  gh api")):
+            verificado.main()
+
+
+if __name__ == "__main__":
+    unittest.main()
