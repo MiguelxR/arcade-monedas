@@ -5,8 +5,8 @@ extends RefCounted
 const LEFT: float = 40.0
 const RIGHT: float = 280.0
 const START_SPEED: float = 40.0
-const SPEED_GAIN: float = START_SPEED * 0.1
-const SECONDS_PER_GAIN: float = 15.0
+const SPEED_GAIN: float = START_SPEED * 0.3
+const SECONDS_PER_GAIN: float = 10.0
 
 ## Distancia recorrida desde el extremo izquierdo, sin descontar las vueltas.
 var _travelled: float

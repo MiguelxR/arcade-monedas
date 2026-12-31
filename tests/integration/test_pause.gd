@@ -99,16 +99,16 @@ func test_enemies_stop_while_paused() -> void:
 
 
 func test_paused_time_does_not_speed_up_enemies() -> void:
-	simulate(_main, 600, STEP)
+	simulate(_main, 300, STEP)
 	_press_p()
 	simulate(_main, 1200, STEP)
 	_press_p()
+	simulate(_main, 120, STEP)
+	_assert_enemies(Vector2(240.0, 45.0), Vector2(80.0, 135.0))
+	simulate(_main, 180, STEP)
+	_assert_enemies(Vector2(120.0, 45.0), Vector2(200.0, 135.0))
 	simulate(_main, 60, STEP)
-	_assert_enemies(Vector2(80.0, 45.0), Vector2(240.0, 135.0))
-	simulate(_main, 240, STEP)
-	_assert_enemies(Vector2(160.0, 45.0), Vector2(160.0, 135.0))
-	simulate(_main, 60, STEP)
-	_assert_enemies(Vector2(204.0, 45.0), Vector2(116.0, 135.0))
+	_assert_enemies(Vector2(68.0, 45.0), Vector2(252.0, 135.0))
 
 
 func test_player_stops_while_paused() -> void:

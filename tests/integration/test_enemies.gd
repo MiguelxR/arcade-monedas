@@ -42,10 +42,10 @@ func test_enemies_patrol_at_their_own_height() -> void:
 
 
 func test_both_enemies_speed_up() -> void:
-	simulate(_main, 900, STEP)
-	_assert_positions(Vector2(160.0, 45.0), Vector2(160.0, 135.0))
+	simulate(_main, 600, STEP)
+	_assert_positions(Vector2(120.0, 45.0), Vector2(200.0, 135.0))
 	simulate(_main, 60, STEP)
-	_assert_positions(Vector2(204.0, 45.0), Vector2(116.0, 135.0))
+	_assert_positions(Vector2(68.0, 45.0), Vector2(252.0, 135.0))
 
 
 func test_touching_an_enemy_takes_a_life() -> void:
@@ -110,7 +110,7 @@ func test_enemies_stop_when_lives_run_out() -> void:
 func test_enemies_stop_when_time_runs_out() -> void:
 	simulate(_main, 1, 59.5)
 	assert_false(_end_label().visible)
-	_assert_positions(Vector2(186.0, 45.0), Vector2(134.0, 135.0))
+	_assert_positions(Vector2(210.0, 45.0), Vector2(110.0, 135.0))
 	simulate(_main, 1, 0.5)
 	assert_true(_end_label().visible)
 	_assert_enemies_are_stopped()
