@@ -15,3 +15,4 @@ minutos dedicados y las rondas de cambios.
 | 8 | Moneda especial | Suma 5 y aparece con la frecuencia definida | R-14, R-15, R-26 | Factoría |
 | 9 | Dificultad creciente | A los 10 s la velocidad es 1,3 veces la inicial; a los 20 s, 1,6 | R-16 | Reserva |
 | 10 | Menú de inicio | «Jugar» abre una partida nueva; se muestra el récord; tras «Fin», Intro vuelve al menú | R-29, R-33, R-34, R-35, R-36 | Referencia |
+| 11 | Enemigo que persigue | Va hacia el jugador y lo golpea al tocarlo; empieza a 30 píxeles por segundo, a los 10 s va a 38 y a los 50 s, a 70 | R-37, R-38, R-39 | Factoría |

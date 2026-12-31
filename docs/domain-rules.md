@@ -41,3 +41,6 @@ propuestas: el mantenedor las cambia o las confirma antes de empezar su issue.
 | R-34 | «Jugar» abre una partida nueva. Aparece seleccionado y se activa con un clic o con Intro | Confirmada | 10 |
 | R-35 | El récord del menú se ve como «Récord: 12». Si aún no hay récord, «Récord: 0» | Confirmada | 10 |
 | R-36 | Con la partida terminada, Intro vuelve al menú, que muestra el récord actualizado. Antes de terminar, no hace nada | Confirmada | 10 |
+| R-37 | Además de los que patrullan, hay 1 enemigo perseguidor, de color morado. Está desde el principio de la partida y empieza en la esquina superior derecha, con el centro en x = 312, y = 8 | Confirmada | 11 |
+| R-38 | El perseguidor va siempre en línea recta hacia la posición actual del jugador, también mientras este es invulnerable. Ni las monedas ni los otros enemigos lo frenan | Confirmada | 11 |
+| R-39 | El perseguidor empieza a 30 píxeles por segundo, en cualquier dirección, y gana 8 cada 10 segundos, hasta 70 en los últimos 10. Siempre es más lento que el jugador | Confirmada | 11 |
