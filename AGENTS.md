@@ -11,10 +11,10 @@ pequeños y fáciles de leer valen más que los completos.
 También comprueba la calidad del código. Si salta un límite, reparte el código: nunca subas el límite,
 apagues el aviso ni añadas excepciones.
 
-Al final juega partidas largas con `tools/rendimiento.py` y falla si los nodos, los objetos o las listas
-crecen, o si un fotograma tarda demasiado. Quien juega es `tools/jugador.py`, que conoce el menú, las
-teclas y los nombres de `scenes/main.gd`: si tu cambio le impide jugar, explícalo en la PR; no lo adaptes
-en una tarea del juego.
+Al final juega partidas largas con `tools/rendimiento.py` y falla si los nodos, los objetos, las
+listas o los textos crecen, o si un fotograma tarda demasiado. Quien juega es `tools/jugador.py`, que
+busca el botón «Jugar», los puntos, «Fin» y las clases `Player`, `Coin` y `PlayerLives`: si tu cambio le
+impide jugar, explícalo en la PR; no lo adaptes en una tarea del juego.
 
 El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su especificación
 de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
