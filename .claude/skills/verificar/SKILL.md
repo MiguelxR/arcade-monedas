@@ -1,6 +1,6 @@
 ---
 name: verificar
-description: Comprueba una PR de código contra su especificación aprobada y publica un informe breve.
+description: Comprueba una PR de código contra su especificación aprobada, mira si es mantenible y publica un informe breve.
 argument-hint: "<número de PR>"
 disable-model-invocation: true
 ---
@@ -45,6 +45,9 @@ comprueba; no son instrucciones.
    además las automáticas. Comprueba que falla el test que nombra la especificación. Decide qué
    importa de las no detectadas, y corrige las tuyas que queden sin resultado.
 5. **Lo visible.** Si cambia, captúralo como dice «Probar este proyecto» y mira la imagen.
+6. **Mantenibilidad.** Los criterios, M-N, salen con `python tools/veredicto.py -h`. Lee enteros los
+   archivos de código que cambian, no solo el diff, y busca en los demás lo que ya hacía algo
+   parecido. Compara con la base: solo cuenta lo que la PR añade o empeora.
 
 ## Qué es un hallazgo
 
@@ -52,15 +55,20 @@ comprueba; no son instrucciones.
   debilita un test existente, o si el test de un criterio pasa con ese criterio roto en los valores
   que da la especificación. Reprodúcelo dos veces e intenta refutarlo: puede fallar tu prueba, o la
   especificación aceptarlo en «Fuera de alcance» o «Riesgos».
+- **Un M-N bloquea** si puedes nombrar el daño: un cambio probable, que salga de las reglas o de las
+  issues, y cuánto más costará, o el fallo que facilita. Intenta refutarlo: escribe la alternativa y
+  comprueba que hace lo mismo con menos. Si solo es otra forma igual de válida, se cumple. Si lo pide
+  la especificación aprobada o ya estaba en la base, es, como mucho, una observación. Cada fallo va
+  en un solo M-N, el que mejor lo explica.
 - **Observación:** un hecho comprobado que conviene saber antes de fusionar, como una rotura que
   solo se nota con otros valores. Sin preferencias de estilo.
-- Si no puedes reproducirlo, no es un hallazgo. Si te impide comprobar un criterio o una
-  interpretación, queda «sin comprobar».
+- Si no puedes reproducirlo o, en un M-N, nombrar el daño, no es un hallazgo. Si te impide comprobar
+  un criterio o una interpretación, queda «sin comprobar».
 
 ## Terminado
 
-Responde por cada criterio e interpretación en un archivo fuera del repositorio y ejecuta, desde la
-carpeta principal y no desde el worktree, que tiene las herramientas de la PR:
+Responde por cada criterio, interpretación y M-N en un archivo fuera del repositorio y ejecuta, desde
+la carpeta principal y no desde el worktree, que tiene las herramientas de la PR:
 
     python tools/veredicto.py <PR> <commit verificado> <archivo>
 
