@@ -58,23 +58,36 @@ Se ha comprobado con un prototipo que no se sube: sin ese cambio fallan 6 tests,
 
 ## Diseño
 
-La persecución vive en `logic/enemy_chase.gd`, una clase sin nodos: guarda las velocidades y el
-tiempo que lleva avanzando, y a partir de una posición y un objetivo dice cuál es la siguiente. Si un
-paso cruza un cambio de velocidad, cada parte se recorre a la suya (C-2).
+Los que patrullan y el perseguidor aceleran igual, cada 10 segundos y de golpe; solo cambian la
+velocidad inicial y el aumento. Por eso ese cálculo, que hoy está dentro de `logic/enemy_patrol.gd`,
+pasa a una clase propia y existe una sola vez:
+
+- `logic/enemy_speed.gd` recibe la velocidad inicial y el aumento, cuenta el tiempo que lleva
+  avanzando y dice cuántos píxeles se recorren en cada paso. Si un paso cruza un cambio de velocidad,
+  cada parte se recorre a la suya (C-2).
+- `logic/enemy_patrol.gd` lo usa con 40 y 12, y conserva los extremos y las vueltas. Los que patrullan
+  se mueven como hasta ahora: lo demuestra `tests/unit/test_enemy_patrol.gd`, que no cambia.
+- `logic/enemy_chase.gd` lo usa con 30 y 8, y a partir de una posición y un objetivo dice cuál es la
+  siguiente, sin pasarse.
+
+`logic/enemy_speed.gd` no necesita tests propios: lo prueban los de la patrulla y los de la
+persecución.
 
 El perseguidor es la misma escena `scenes/enemy.tscn` con una marca que se pone en
 `scenes/main.tscn`, igual que una moneda especial es una `Coin` marcada. `scenes/enemy.gd` elige según
-la marca el color y si usa la patrulla o la persecución. `logic/enemy_patrol.gd` no cambia.
+la marca el color y si usa la patrulla o la persecución.
 
 `scenes/main.gd` lo añade a su lista de enemigos y, al avanzarlos, les pasa la posición del jugador.
-El contacto, la pausa y el final ya se aplican a toda la lista. No conoce la clase nueva: ya usa 10,
-el máximo que admite `tools/calidad.py`.
+El contacto, la pausa y el final ya se aplican a toda la lista. No conoce las clases nuevas: ya usa
+10, el máximo que admite `tools/calidad.py`.
 
 El perseguidor se dibuja por encima de los que patrullan y por debajo del jugador y de los textos.
 
 Archivos que se pueden tocar:
 
+- `logic/enemy_speed.gd` (nuevo)
 - `logic/enemy_chase.gd` (nuevo)
+- `logic/enemy_patrol.gd` (solo para usar `logic/enemy_speed.gd`)
 - `scenes/enemy.gd`
 - `scenes/main.gd`
 - `scenes/main.tscn`
@@ -92,7 +105,7 @@ Archivos que se pueden tocar:
 - Más de un perseguidor, o que aparezca más tarde.
 - Avisar de que acelera, con texto, color o sonido.
 - Sprites o animaciones: sigue siendo un cuadrado de color.
-- Cambiar a los enemigos que patrullan, al jugador o las monedas.
+- Cambiar cómo se comportan los enemigos que patrullan, el jugador o las monedas.
 
 ## Riesgos y preguntas abiertas
 
