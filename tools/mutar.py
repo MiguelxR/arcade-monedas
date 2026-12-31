@@ -170,6 +170,10 @@ def copy_project(paths: list[str], copy: Path) -> None:
     for path in paths:
         (copy / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(check.ROOT / path, copy / path)
+        if path == "project.godot":
+            # Una rotura que deja una variable sin usar debe llegar a los tests, no parar en un aviso.
+            with (copy / path).open("a", encoding="utf-8") as settings:
+                settings.write("\n[debug]\ngdscript/warnings/enable=false\n")
 
 
 def read(path: str) -> str:

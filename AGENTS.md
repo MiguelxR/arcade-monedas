@@ -8,6 +8,9 @@ pequeños y fáciles de leer valen más que los completos.
 
     python tools/check.py
 
+También comprueba la calidad del código. Si salta un límite, reparte el código: nunca subas el límite,
+apagues el aviso ni añadas excepciones.
+
 El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su especificación
 de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
 hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.

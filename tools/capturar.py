@@ -22,11 +22,13 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+import calidad
 import check
 
 TIMEOUT = 60
-SCRIPT = """extends SceneTree
-@warning_ignore_start("untyped_declaration", "unsafe_property_access", "unsafe_method_access")
+SCRIPT = f"""extends SceneTree
+@warning_ignore_start({str(sorted(calidad.WARNINGS))[1:-1]})
+""" + """
 
 func _initialize() -> void:
 	var arguments := OS.get_cmdline_user_args()

@@ -167,7 +167,8 @@ class RunTest(ProjectCase):
         super().setUp()
         shutil.copytree(REPOSITORY / "addons/gut", self.project / "addons/gut")
         shutil.copyfile(REPOSITORY / ".gutconfig.json", self.project / ".gutconfig.json")
-        self.write({"project.godot": "config_version=5\n", "logic/sum.gd": self.CODE,
+        self.write({"project.godot": "config_version=5\n[debug]\ngdscript/warnings/unused_parameter=2\n",
+                    "logic/sum.gd": self.CODE,
                     "tests/test_sum.gd": self.TEST})
         self.real = self.base / "real"
         self.real.mkdir()
@@ -196,17 +197,19 @@ class RunTest(ProjectCase):
             mutar.Break("faltan tests", {"tests/test_sum.gd": self.TEST.replace("func test_two", "func two")}),
             mutar.Break("sin comprobaciones", {"tests/test_sum.gd": self.TEST.replace("\tassert_true(true)\n", "")}),
             mutar.Break("no se aplica", problem="no existe"),
+            self.changed("deja un aviso", "a + 1", "1"),
         ])
         self.assertEqual([result.failed for result in results[:2]], [["test_one"], []])
         self.assertEqual([result.problem for result in results[:2]], ["", ""])
         for result, problem in zip(results[2:], [
-                "no compila", "", "solo se ejecutan 1 de 2", "ningún test falla, pero", "no existe"]):
+                "no compila", "", "solo se ejecutan 1 de 2", "ningún test falla, pero", "no existe", ""]):
             self.assertIn(problem, result.problem)
         # GUT convierte en fallo del test los errores que aparecen al ejecutar.
         self.assertEqual(results[3].failed, ["test_two"])
+        self.assertEqual(results[-1].failed, ["test_one"])
         self.assertIn("NO DETECTADAS: 1\n  no detectada\n    logic/sum.gd:10\n", shown)
         self.assertIn("cuentan como detectadas: 4", shown)
-        self.assertIn("\nDETECTADAS: 2", shown)
+        self.assertIn("\nDETECTADAS: 3", shown)
         self.assertEqual(list(self.real.iterdir()), [])
         self.assertEqual((self.project / "logic/sum.gd").read_text(encoding="utf-8"), self.CODE)
 
