@@ -34,6 +34,27 @@ func test_collecting_a_coin_adds_a_point_and_another_appears() -> void:
 	_assert_five_free_coins()
 
 
+## La moneda nueva prueba primero un sitio ocupado: por el jugador o por cada una de las demás.
+func test_new_coin_avoids_the_player_and_the_other_coins(
+	index: int = use_parameters([0, 1, 2, 3, 4])
+) -> void:
+	_main.process_mode = Node.PROCESS_MODE_DISABLED
+	_lay_out_coins()
+	var coins: Array[Coin] = _coins()
+	var collected: Coin = coins.pop_front()
+	var obstacles: Array[Node2D] = [_player]
+	obstacles.append_array(coins)
+	# Da un sitio despejado, donde solo estará el obstáculo.
+	var clear_seed: int = 2
+	_main._rng.seed = clear_seed
+	var first_try: Rect2 = CoinPlacement.random_free_rect(_main._rng, AREA, Coin.SIZE, [])
+	obstacles[index].position = first_try.get_center()
+	_main._rng.seed = clear_seed
+	collected.collected.emit(collected)
+	await wait_process_frames(2)
+	_assert_five_free_coins()
+
+
 func test_new_coin_can_be_collected_right_after_it_appears() -> void:
 	await _collect_first_coin()
 	# Aplazado: se ejecuta tras aparecer la moneda y antes del siguiente paso de física.
@@ -55,15 +76,19 @@ func test_only_the_player_collects_coins() -> void:
 
 ## Vuelve en el mismo paso de física en que se recoge la moneda.
 func _collect_first_coin() -> void:
-	var coins: Array[Coin] = _coins()
-	for i: int in coins.size():
-		coins[i].position = LAYOUT[i]
+	_lay_out_coins()
 	await wait_physics_frames(3)
 	_player.position = LAYOUT[0]
 	for i: int in 10:
 		await get_tree().physics_frame
 		if _score_text() != "0":
 			return
+
+
+func _lay_out_coins() -> void:
+	var coins: Array[Coin] = _coins()
+	for i: int in coins.size():
+		coins[i].position = LAYOUT[i]
 
 
 func _move_player_to_new_coin() -> void:
