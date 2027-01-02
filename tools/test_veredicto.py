@@ -34,12 +34,14 @@ ASSIGNMENT = """**Issue:** ninguna
 | ID | Criterio |
 |---|---|
 | C-1 | Para lo que dice, con `\\| C-9 \\|` |
-| C-2 | Lo dice la skill |
+| C-2 | Lo dice la skill (sin test: es un texto) |
 
 ## Qué cambia
 
 | C-8 | Otra tabla |
 """
+# La PR solo cambia un control. Su archivo se llama como el que citan las respuestas de mantenibilidad.
+CONTROLS = mock.patch.object(veredicto.tecnologia, "PROTECTED", ("codigo/", "tools/"))
 
 
 def answer(names: str, cumple: str = "sí", detecta: str = "sí", extra: str = "") -> str:
@@ -85,6 +87,10 @@ class VerdictTest(unittest.TestCase):
                 self.assertEqual(arguments[-1], HEAD)
                 return "".join(f"{HEAD}:{path}\0{count}\n"
                                for path, count in (CHANGED | {"codigo/ajeno.x": 9}).items() if count)
+            if arguments[0] == "diff":
+                self.assertEqual(arguments[1:],
+                                 ("--name-only", "--no-renames", "-z", f"origin/main...{HEAD}"))
+                return "".join(f"{path}\0" for path in CHANGED)
             self.assertEqual(arguments, ("show", "origin/main:specs/2/spec.md"))
             return SPEC
 
@@ -220,24 +226,87 @@ Este informe no vale para commits posteriores.
 
     def test_refuses_an_assignment_with_unseen_or_repeated_criteria(self):
         second = "| C-2 | Lo dice la skill |"
+        first = "| C-1 | Para"
         for problem, body in [
                 ("no hay criterios", "**Issue:** ninguna\n\n## Encargo"),
                 ("no hay criterios", "**Issue:** ninguna\n\n## Encargo\n\n- C-1: algo\n\n## Qué cambia\n"),
-                ("esta fila no es un criterio, «| C-N | … |»: | **C-2** |",
+                ("esta línea no es un criterio, «| C-N | … |»: | **C-2** |",
                  ASSIGNMENT.replace("| C-2 |", "| **C-2** |")),
-                ("esta fila no es un criterio, «| C-N | … |»: |C-2|", ASSIGNMENT.replace("| C-2 |", "|C-2|")),
+                ("esta línea no es un criterio, «| C-N | … |»: |C-2|",
+                 ASSIGNMENT.replace("| C-2 |", "|C-2|")),
+                ("esta línea no es un criterio, «| C-N | … |»: | Uno | Para",
+                 ASSIGNMENT.replace(first, "| Uno | Para")),
                 ("C-1 está repetido", ASSIGNMENT.replace("| C-2 |", "| C-1 |")),
                 ("C-2 está repetido", ASSIGNMENT + f"\n## Encargo\n\n{second}\n")]:
             with self.subTest(body):
                 self.assertIn(f"«## Encargo»: {problem}", self.show(answer("C-1 C-2"), body=body))
 
+    def test_refuses_an_unseen_criterion_among_valid_ones(self):
+        rest = "\n## Qué cambia"
+        for line in ("- C-6: algo", "* **C-6** algo", "1. C-6 algo", "- C6 algo", "- [ ] C-6: algo", "### C-6",
+                     "> C-6: algo", "C-6 | algo |", "**C-6** | algo |", "C6 | algo |", "| | C-6 | algo |",
+                     "C-6: algo", "**C-6:** algo", "C-6. Algo", "C-6 — algo"):
+            # Pegada a la tabla y en su propio párrafo.
+            for before in ("", "\n"):
+                for end in ("\n", "\r\n"):
+                    body = ASSIGNMENT.replace(rest, f"{before}{line}\n{rest}").replace("\n", end)
+                    with self.subTest(body):
+                        self.assertIn(f"«## Encargo»: esta línea no es un criterio, «| C-N | … |»: {line}",
+                                      self.show(answer("C-1 C-2"), body=body))
+        # También en el sitio de la cabecera.
+        body = ASSIGNMENT.replace("| ID | Criterio |", "| **C-6** | algo |")
+        self.assertIn("«| C-N | … |»: | **C-6** | algo |", self.show(answer("C-1 C-2"), body=body))
+
+    def test_an_assignment_can_mention_other_criteria(self):
+        text = ("\nSon los de antes y uno más, C-6: los de la tabla, de C-4 a\nC-9. El último cambia\n"
+                "C-6: ya no vale. Lo demás, como en\nC-7 y C-8.\n\nC-4 y C-5 no cambian.\n")
+        for body in [ASSIGNMENT.replace("\n## Qué", f"{text}\n## Qué"),
+                     ASSIGNMENT.replace("| ID |", f"{text}\n| ID |"),
+                     ASSIGNMENT.replace("Lo dice la skill", "Como `- C-6: …` o C-7 \\| algo")]:
+            with self.subTest(body):
+                self.assert_verdict("SIN BLOQUEOS", self.show(answer("C-1 C-2"), body=body))
+
     def test_only_an_assignment_admits_a_criterion_without_test(self):
         answers = answer("C-1") + answer("C-2", detecta="no aplica")
-        shown = self.show(answers, body=ASSIGNMENT)
+        with CONTROLS:
+            shown = self.show(answers, body=ASSIGNMENT)
         self.assert_verdict("SIN BLOQUEOS", shown)
         self.assertIn("- **C-2, sin test:** Prueba de C-2.", shown)
         for body in ("**Issue:** 2. Puntos", "**Issue:** ninguna"):
             self.assertIn("«test_detecta» es «sí», «no», «sin comprobar»", self.show(answers, body=body))
+
+    def test_a_criterion_goes_without_test_only_if_its_row_says_why(self):
+        mark = "(sin test: es un texto)"
+        answers = answer("C-1") + answer("C-2", detecta="no aplica")
+        for end, accepted in [
+                (mark, True), ("(sin test: es un texto (una skill))", True),
+                ("(sin test: )", False), ("(sin test:)", False), ("(sin test)", False), ("", False),
+                (f"{mark} y algo más", False), (f"{mark} y algo (más)", False), (f"`{mark}`", False),
+                (f"{mark} | otra", False)]:
+            with self.subTest(end), CONTROLS:
+                shown = self.show(answers, body=ASSIGNMENT.replace(mark, end))
+                if accepted:
+                    self.assert_verdict("SIN BLOQUEOS", shown)
+                else:
+                    self.assertIn("C-2: «no aplica» no vale en «test_detecta», porque su fila", shown)
+        with CONTROLS:
+            # La marca de una fila no vale para otra, aunque se responda por las dos a la vez.
+            shown = self.show(answer("C-1 C-2", detecta="no aplica"), body=ASSIGNMENT)
+        self.assertIn("C-1: «no aplica» no vale en «test_detecta», porque su fila", shown)
+        self.assertNotIn("C-2:", shown)
+
+    def test_no_criterion_goes_without_test_if_the_product_changes(self):
+        answers = answer("C-1") + answer("C-2", detecta="no aplica")
+        for file, accepted in [("logic/a.x", False), ("tests/unit/a.x", False), ("tools/b.py", True),
+                               ("docs/reglas.md", True), ("README.md", True), ("specs/2/spec.md", True)]:
+            with self.subTest(file), CONTROLS, mock.patch.dict(CHANGED, {file: 3}):
+                shown = self.show(answers, body=ASSIGNMENT)
+                if accepted:
+                    self.assert_verdict("SIN BLOQUEOS", shown)
+                else:
+                    self.assertIn("C-2: «no aplica» no vale en «test_detecta», porque la PR cambia el "
+                                  f"producto ({file})", shown)
+                    self.assert_verdict("SIN BLOQUEOS", self.show(answer("C-1 C-2"), body=ASSIGNMENT))
 
     def test_every_maintainability_criterion_needs_its_own_answer(self):
         fast = answer("C-1", extra='criterio = "`test_a` espera 0"\n')

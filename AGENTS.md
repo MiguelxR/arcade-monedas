@@ -28,7 +28,8 @@ condiciones, un informe de `/revisar`; con las dos cosas, los dos. Lo decide `to
 valen los informes que publica la App `miguelxr-verificador`: no lo hagas en la sesión que ha escrito la PR.
 
 Si una PR de herramientas nace de un encargo, copia en su descripción, en una sección `## Encargo`, la tabla
-de criterios del encargo (`| C-N | … |`) sin cambiarla: `/verificar` responde por cada uno.
+de criterios del encargo (`| C-N | … |`) sin cambiarla: `/verificar` responde por cada uno. Que un criterio
+acabe en `(sin test: <motivo>)` lo decide el encargo: no añadas esa marca.
 
 Las reglas de una issue y su especificación van en la misma PR: `/definir` la abre, en rojo, y
 `/especificar` la completa. Con el CI en verde, salvo `verificado`, `/revisar` la comprueba en otra
