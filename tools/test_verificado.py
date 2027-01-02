@@ -28,10 +28,9 @@ def review(verdict: str = "SIN BLOQUEOS", **changes: object) -> dict:
 
 class VerifiedTest(unittest.TestCase):
     def setUp(self):
-        for name, value in [("PROTECTED", ("controles/", "AGENTS.md")), ("VERIFIER", "revisor")]:
-            patch = mock.patch.object(verificado.tecnologia, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = mock.patch.object(verificado.tecnologia, "VERIFIER", "revisor")
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def run_tool(self, files: list[str | dict], comments: list[dict], commit: str = HEAD,
                  base: str = "main", missing: int = 0) -> tuple[int, str]:
@@ -69,10 +68,8 @@ class VerifiedTest(unittest.TestCase):
 
     SPEC = "specs/7/spec.md"
 
-    def test_without_code_or_spec_needs_no_report(self):
-        self.assert_result(0, "No cambia código", [
-            "specs/_plantilla.md", "specs/7/notas.md", "docs/reglas.md", "README.md", "controles/a.x",
-            "AGENTS.md"], [])
+    def test_only_documents_need_no_report(self):
+        self.assert_result(0, "Solo cambia documentos", ["docs/reglas.md", "docs/a/b.x", "README.md"], [])
 
     def test_a_spec_needs_a_clean_review_of_the_last_commit(self):
         for files in [[self.SPEC], ["docs/reglas.md", self.SPEC],
@@ -101,11 +98,15 @@ class VerifiedTest(unittest.TestCase):
         for comments in [[comment(), review()], [review(), comment()]]:
             self.assert_result(0, "/revisar y el de /verificar", files, comments)
 
-    def test_any_other_file_is_code(self):
-        for file in ["codigo/a.x", "nuevo", "codigo/docs/a.md", "README.md.x", "AGENTS.md/a.x",
-                     "docs.x", "Docs/a.md"]:
+    def test_any_other_file_needs_to_be_verified(self):
+        for file in ["codigo/a.x", "nuevo", "codigo/docs/a.md", "codigo/README.md", "README.md.x", "docs.x",
+                     "Docs/a.md", "tools/a.py", ".github/workflows/a.yml", ".claude/skills/a/SKILL.md",
+                     "AGENTS.md", "specs/_plantilla.md", "specs/7/notas.md"]:
             with self.subTest(file):
-                self.assert_result(1, "no hay informe", ["docs/a.md", "docs/b.md", file], [])
+                files = ["docs/a.md", "docs/b.md", file]
+                self.assert_result(1, "no hay informe de la App: ejecuta /verificar 7", files, [])
+                self.assert_result(1, "otro commit", files, [comment(commit=OLD)])
+                self.assert_result(0, "no tiene bloqueos", files, [comment()])
 
     def test_a_moved_file_counts_in_both_paths(self):
         for new, old in [("docs/a.x", "codigo/a.x"), ("codigo/a.x", "docs/a.x")]:

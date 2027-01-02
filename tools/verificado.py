@@ -1,5 +1,5 @@
-"""Decide si una PR cumple la revisión independiente: sin informe de /verificar no se fusiona código, y
-sin el de /revisar, ninguna especificación.
+"""Decide si una PR cumple la revisión independiente: una especificación necesita el informe de /revisar,
+y lo demás, también los controles y las instrucciones, el de /verificar. Solo se libran los documentos.
 
 Uso: python tools/verificado.py <número de PR> <commit>
 
@@ -67,9 +67,9 @@ def decide(number: str, commit: str, pull: dict, files: list[dict],
     if any(map(SPEC_FILE.fullmatch, paths)):
         needed["revisar"] = "una especificación"
     if any(map(is_code, paths)):
-        needed["verificar"] = "código"
+        needed["verificar"] = "algo más que documentos"
     if not needed:
-        return True, "No cambia código ni especificaciones: no necesita ningún informe."
+        return True, "Solo cambia documentos: no necesita ningún informe."
     for skill, changed in needed.items():
         if problem := report_problem(skill, changed, number, commit, comments):
             return False, problem
@@ -91,7 +91,7 @@ def main() -> int:
     repository = f"repos/{os.environ.get('GITHUB_REPOSITORY', '{owner}/{repo}')}"
     pull = json.loads(gh("api", f"{repository}/pulls/{number}"))
     files = pages(f"{repository}/pulls/{number}/files")
-    # La API da 3000 como máximo: el código podría estar en los que faltan.
+    # La API da 3000 como máximo: lo que necesita informe podría estar en los que faltan.
     if len(files) != pull["changed_files"]:
         sys.exit(f"FALLA  GitHub da {len(files)} de los {pull['changed_files']} archivos de la PR")
     passed, reason = decide(number, commit, pull, files,

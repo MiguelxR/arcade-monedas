@@ -38,8 +38,15 @@ cualquier texto, también de varias líneas:
     consecuencia = '''Qué cambio futuro y probable costará más, o qué fallo facilita.'''
     alternativa = '''Qué forma más sencilla hay.'''
 
-En la vía rápida no hay especificación: en lugar de sus criterios se responde por C-1, el test que
-reproduce el fallo, y su respuesta lleva además «criterio», con el nombre del test y lo que espera.
+Para los M-N, «código» es todo lo que se verifica: también un control, una skill o AGENTS.md, pero no
+docs/, README.md ni una especificación.
+
+Una PR sin issue no tiene especificación. Si su descripción tiene una sección «## Encargo», se responde
+por cada criterio (C-N) de su tabla. Si la fila de uno acaba en «(sin test: <motivo>)», su «test_detecta»
+admite además "no aplica", y el informe lo dice: lo decide el encargo, no quien verifica. No vale si la PR
+cambia algo del producto, es decir, código que no está en tecnologia.PROTECTED. Sin esa sección, la vía
+rápida, se responde por C-1, el test que reproduce el fallo, y su respuesta lleva además «criterio», con el
+nombre del test y lo que espera.
 """
 
 import argparse
@@ -81,15 +88,18 @@ NOT_APPLICABLE = "no aplica"
 # Piden juicio, así que cada uno lleva su propia prueba: los de mantenibilidad y los de revision.py.
 ALONE = ("M-", "E-")
 MAINTAINABILITY_BLOCK_FIELDS = ("de", "donde", "consecuencia", "alternativa")
-# Lo que no lleva código del producto, además de tecnologia.PROTECTED. Lo desconocido cuenta como
-# código.
-DOCUMENTS = ("specs/", "docs/", "README.md")
+# Final de la fila de un criterio que no necesita test. El motivo puede llevar paréntesis.
+WITHOUT_TEST = re.compile(r"\(sin test:\s*[^\s()](?:[^()]|\([^()]*\))*\)\s*\|?\s*$")
+# Un criterio en una lista, una cita, un título o una fila, aunque le falte la primera barra.
+LISTED_CRITERION = re.compile(r"\s*(?:[-+>#|]|\*\s|\d+[.)])[\s*_`\[\]x>#|+-]*C-?\d+\b|[\s*_`]*C-?\d+[\s*_`]*\|")
+# «C-N: …», «**C-N.** …» o «C-N — …».
+PARAGRAPH_CRITERION = re.compile(r"[\s*_`]*C-?\d+[*_`]*(?:[:.)]|\s+[-–—])")
 
 
 def is_code(file: str) -> bool:
-    """Una carpeta acaba en «/» y vale para lo que contiene; un archivo, solo para sí mismo."""
-    return not any(file == path or path.endswith("/") and file.startswith(path)
-                   for path in (*DOCUMENTS, *tecnologia.PROTECTED))
+    """Lo que comprueba /verificar: todo, también los controles y las instrucciones, menos los documentos
+    y las especificaciones, que son de /revisar."""
+    return not (file.startswith("docs/") or file == "README.md" or check_pr.SPEC_FILE.fullmatch(file))
 
 
 def criteria_help() -> str:
@@ -109,15 +119,16 @@ def is_maintainability(table: dict) -> bool:
     return is_texts(names) and any(name.startswith("M-") for name in names)
 
 
-def fields_of(kind: str, table: dict, fast: bool) -> dict[str, tuple[str, ...]]:
+def fields_of(kind: str, table: dict,
+              criterion_fields: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
     """Campos de una respuesta o de un bloqueo, con sus valores si no admiten cualquier texto."""
     if kind == "bloqueo":
         return dict.fromkeys(
             MAINTAINABILITY_BLOCK_FIELDS if is_maintainability(table) else BLOCK_FIELDS, ())
     if is_maintainability(table):
         return {"de": (), "cumple": (YES, NO, NOT_APPLICABLE), "prueba": ()}
-    return {"de": (), "cumple": STATES, "prueba": (), **({"criterio": ()} if fast else {}),
-            **({"test_detecta": STATES} if "C-" in str(table.get("de")) else {})}
+    return {"de": (), "cumple": STATES, "prueba": (),
+            **(criterion_fields if "C-" in str(table.get("de")) else {})}
 
 
 def form_problems(data: dict, fields_of: Callable[[str, dict], dict[str, tuple[str, ...]]]) -> list[str]:
@@ -290,11 +301,12 @@ def report(data: dict, expected: list[str], commit: str, lines: dict[str, int]) 
     for answer in answers:
         name = label(answer["de"]) + (f", {answer['criterio'].strip()}" if "criterio" in answer else "")
         state = ", no se cumple" if answer["cumple"] == NO else ""
+        state += ", sin test" if answer.get("test_detecta") == NOT_APPLICABLE else ""
         line = item(f"**{name}{state}:** {answer['prueba'].strip()}")
         (pending if answer["cumple"] == PENDING else criteria).append(line)
         if answer.get("test_detecta") == PENDING:
             tests = label([name for name in answer["de"] if name.startswith("C-")])
-            pending.append(item(f"Si el test que nombra la especificación detecta la rotura: {tests}."))
+            pending.append(item(f"Si su test detecta la rotura: {tests}."))
     met = [name for answer in answers if answer["cumple"] == YES for name in answer["de"]]
     count = " y ".join(
         f"{sum(name.startswith(kind) for name in met)} de {total} {noun}"
@@ -352,15 +364,69 @@ def publish(arguments: argparse.Namespace, verdict: str, text: str) -> None:
         print(verdict, gh("pr", "comment", arguments.pr, "--body-file", str(file)).strip())
 
 
+def assignment(body: str) -> str | None:
+    """Lo que hay en «## Encargo», o None si no está. Si se repite, todo junto."""
+    sections = re.findall(r"^## Encargo\s*?$(.*?)(?=^## |\Z)", body, re.MULTILINE | re.DOTALL)
+    return "\n".join(sections) if sections else None
+
+
+def unseen_criteria(section: str) -> list[str]:
+    """Líneas que son un criterio para quien las lee, pero no para identifiers."""
+    lines = section.splitlines()
+    # Las dos primeras filas son la cabecera.
+    unseen = [line for line in lines if line.lstrip().startswith("|")][2:]
+    for before, line in zip(["", *lines], lines):
+        # Dentro de un párrafo, una línea puede empezar nombrando un criterio a mitad de frase.
+        starts = not before.strip() or before.startswith("|")
+        if LISTED_CRITERION.match(line) or starts and PARAGRAPH_CRITERION.match(line):
+            unseen.append(line)
+    return [line for line in dict.fromkeys(unseen) if not check_pr.identifiers(line)]
+
+
+def assignment_problems(section: str) -> list[str]:
+    """Un criterio que no se reconoce no lo comprobaría nadie."""
+    problems = [] if check_pr.identifiers(section) else ["no hay criterios, «| C-N | … |»"]
+    problems += [f"esta línea no es un criterio, «| C-N | … |»: {line.strip()}"
+                 for line in unseen_criteria(section)]
+    return [f"«## Encargo»: {problem}" for problem in problems + check_pr.repeated(section)]
+
+
+def product_files(commit: str) -> list[str]:
+    """Lo que cambia la PR y no es un control, una instrucción ni un documento."""
+    # Con git, y no con la lista de gh, se ven todos y también la ruta antigua de los que se mueven.
+    diff = check_pr.git("diff", "--name-only", "--no-renames", "-z", f"origin/main...{commit}")
+    return [file for file in diff.split("\0")[:-1]
+            if is_code(file) and not file.startswith(tecnologia.PROTECTED)]
+
+
+def untested_problems(data: dict, section: str, commit: str) -> list[str]:
+    """Que un criterio no necesite test lo decide el encargo, y nunca para el producto."""
+    untested = sorted(name for name in ids_with(data, NOT_APPLICABLE) if name.startswith("C-"))
+    if untested and (product := product_files(commit)):
+        return [f"{label(untested)}: «{NOT_APPLICABLE}» no vale en «test_detecta», porque la PR cambia el "
+                f"producto ({product[0]}) y eso necesita un test"]
+    marked = {name for row in section.splitlines() if WITHOUT_TEST.search(row)
+              for name in check_pr.identifiers(row)}
+    return [f"{name}: «{NOT_APPLICABLE}» no vale en «test_detecta», porque su fila de «## Encargo» no acaba "
+            "en «(sin test: <motivo>)»" for name in untested if name not in marked]
+
+
 def main() -> None:
     arguments, pull, data = start(f"{__doc__}\n{criteria_help()}")
-    issue = check_pr.issue_number(pull["body"])
-    expected = ["C-1"]
-    if issue:
+    expected, criterion_fields = ["C-1"], {"test_detecta": STATES}
+    section = assignment(pull["body"])
+    if issue := check_pr.issue_number(pull["body"]):
         path = f"specs/{issue}/spec.md"
         expected = check_pr.identifiers(check_pr.git("show", f"origin/main:{path}"))
-    refuse(form_problems(data, partial(fields_of, fast=not issue)))
+    elif section is not None:
+        refuse(assignment_problems(section))
+        expected = check_pr.identifiers(section)
+        criterion_fields = {"test_detecta": (*STATES, NOT_APPLICABLE)}
+    else:
+        criterion_fields["criterio"] = ()
+    refuse(form_problems(data, partial(fields_of, criterion_fields=criterion_fields)))
     refuse(answer_problems(data, [*expected, *MAINTAINABILITY]))
+    refuse(untested_problems(data, section or "", arguments.commit))
     # gh da 100 archivos como máximo: en una PR mayor hay que citar alguno de ellos.
     lines = code_lines([file["path"] for file in pull["files"]], arguments.commit)
     refuse(citation_problems(data, lines))
