@@ -1,6 +1,7 @@
 """Comprueba que una PR solo contiene lo que aprobó el mantenedor.
 
-Uso: python tools/check_pr.py <número de PR> <commit> [<base>]
+Uso: python tools/check_pr.py <número de PR | descripción.md> <commit> [<base>]
+Con un archivo, comprueba una PR que aún no existe: su descripción, el commit y la rama actual.
 El CI lo ejecuta desde main, nunca desde la PR: quien la escribe no puede cambiar este archivo ni
 la especificación con los que se le mide. La base es origin/main si no se indica otra.
 
@@ -14,6 +15,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from pathlib import Path
 
 import tecnologia
 
@@ -43,6 +45,12 @@ def issue_number(body: str) -> str | None:
     """Issue que cita la descripción de una PR. En la vía rápida no hay."""
     found = re.match(r"\*\*Issue:\*\* (\d+)\.", body)
     return found[1] if found else None
+
+
+def other_rules(body: str) -> frozenset[str]:
+    """Reglas de otras issues cuyo texto cambia también la PR, según su descripción."""
+    lines = re.findall(r"^\*\*Otras reglas:\*\*(.*)$", body, re.MULTILINE)
+    return frozenset(name.strip() for name in ",".join(lines).split(",") if name.strip())
 
 
 def link_problems(pull: dict, word: str, issue: str | None) -> list[str]:
@@ -125,21 +133,26 @@ def citation_problems(body: str, path: str, latest: str) -> list[str]:
             f"{latest} en «Especificación (commit):» y relanza este control"]
 
 
-def rule_changes(issue: str, common: str, commit: str) -> tuple[str, list[str]]:
-    """Las reglas de la issue que cambian, para nombrarlas, y lo que impide aprobarlas."""
-    changes, problems = [], []
+def rule_changes(issue: str, others: frozenset[str], common: str,
+                 commit: str) -> tuple[str, list[str]]:
+    """Las reglas que cambian, para nombrarlas, y lo que impide aprobarlas."""
+    changes, problems, unchanged = [], [], set(others)
     for file in tecnologia.RULE_FILES:
         (old_rest, old, _), (rest, new, found) = [
-            tecnologia.rules_in(file, git("show", f"{version}:{file}", missing_ok=True), issue)
+            tecnologia.rules_in(file, git("show", f"{version}:{file}", missing_ok=True), issue,
+                                others)
             for version in (common, commit)]
         for name in sorted(old | new):
             if old.get(name) != new.get(name):
                 action = "nueva" if name not in old else "cambia" if name in new else "desaparece"
-                changes.append(f"{name} ({action})")
+                changes.append(f"{name} ({action}{', de otra issue' if name in others else ''})")
+                unchanged.discard(name)
         # Las dos primeras líneas de unified_diff son la cabecera.
         lines = [*difflib.unified_diff(old_rest, rest, n=0, lineterm="")][2:]
-        problems += found + [f"{file}: solo pueden cambiar las filas de la issue {issue}, no «{line}»"
+        problems += found + [f"{file}: solo pueden cambiar las filas de la issue {issue} y el texto de las "
+                             f"que nombra «**Otras reglas:**», no «{line}»"
                              for line in lines if not line.startswith("@@")]
+    problems += [f"{name} está en «Otras reglas» y no cambia" for name in sorted(unchanged)]
     return ", ".join(changes) or "ninguna cambia", problems
 
 
@@ -195,11 +208,12 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     if rules and not issue:
         spec_file = None  # No se sabe qué reglas puede cambiar: decide el mantenedor.
     only_rules = issue and rules and not others
+    others_named = other_rules(pull["body"])
     links = link_problems(pull, "Part of" if spec_file or only_rules else "Fixes", issue)
     if spec_file or only_rules:
         kind = "especificación"
-        if rules:
-            changes, problems = rule_changes(issue, common, commit)
+        if issue and (rules or others_named):
+            changes, problems = rule_changes(issue, others_named, common, commit)
             links += problems
             kind = "reglas" if only_rules else "especificación y reglas"
             kind += f" de la issue {issue}: {changes}"
@@ -242,12 +256,16 @@ def main() -> int:
     # El cuerpo de la PR no es de confianza: solo se lee aquí, nunca llega a un comando.
     # En el CI, GITHUB_REPOSITORY dice cuál es el repositorio; en local lo deduce gh.
     repository = os.environ.get("GITHUB_REPOSITORY")
-    pull = json.loads(subprocess.run(
-        ["gh", "pr", "view", number, *(["-R", repository] if repository else []),
-         "--json", "title,body,headRefName,reviews"],
-        check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout)
+    if number.isdigit():
+        pull = json.loads(subprocess.run(
+            ["gh", "pr", "view", number, *(["-R", repository] if repository else []),
+             "--json", "title,body,headRefName,reviews"],
+            check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout)
+    else:
+        pull = {"title": "", "body": Path(number).read_text(encoding="utf-8-sig"), "reviews": [],
+                "headRefName": git("branch", "--show-current").strip()}
     kind, problems = check(pull, commit, base)
-    print(f"{'FALLA ' if problems else 'OK    '} PR #{number}: {kind}")
+    print(f"{'FALLA ' if problems else 'OK    '} {'PR #' if number.isdigit() else ''}{number}: {kind}")
     for problem in problems:
         print(f"  - {problem}")
     return 1 if problems else 0
