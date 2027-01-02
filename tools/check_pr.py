@@ -19,6 +19,7 @@ import tecnologia
 
 # El mantenedor aprueba la PR con este texto al principio de su revisión.
 EXCEPTION = "sin especificación"
+SPEC_FILE = re.compile(r"specs/(\d+)/spec\.md")
 # Palabras que enlazan una issue, según https://linear.app/docs/github.
 LINK_WORDS = (
     "close|closes|closed|closing|fix|fixes|fixed|fixing|resolve|resolves|resolved|resolving|"
@@ -190,7 +191,7 @@ def check(pull: dict, commit: str, base: str) -> tuple[str, list[str]]:
     common = git("merge-base", base, commit).strip()
     rules = any(file in tecnologia.RULE_FILES for file in files)
     others = [file for file in files if file not in tecnologia.RULE_FILES]
-    spec_file = re.fullmatch(r"specs/(\d+)/spec\.md", others[0]) if len(others) == 1 else None
+    spec_file = SPEC_FILE.fullmatch(others[0]) if len(others) == 1 else None
     if rules and not issue:
         spec_file = None  # No se sabe qué reglas puede cambiar: decide el mantenedor.
     only_rules = issue and rules and not others

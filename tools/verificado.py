@@ -1,4 +1,5 @@
-"""Decide si una PR cumple la revisión independiente: sin informe de /verificar no se fusiona código.
+"""Decide si una PR cumple la revisión independiente: sin informe de /verificar no se fusiona código, y
+sin el de /revisar, ninguna especificación.
 
 Uso: python tools/verificado.py <número de PR> <commit>
 
@@ -15,11 +16,13 @@ import re
 import sys
 
 import tecnologia
+from check_pr import SPEC_FILE
 from veredicto import CLEAN, VERDICTS, gh, heading, is_code
 
 
-def read_report(comment: dict) -> tuple[str, str] | None:
-    """Veredicto y commit de un informe válido: de la App, sin editar y con su primera línea exacta."""
+def read_report(skill: str, comment: dict) -> tuple[str, str] | None:
+    """Veredicto y commit de un informe válido de esa skill: de la App, sin editar y con su primera
+    línea exacta."""
     if (comment["user"] or {}).get("login") != f"{tecnologia.VERIFIER}[bot]":
         return None
     if comment["created_at"] != comment["updated_at"]:
@@ -28,7 +31,23 @@ def read_report(comment: dict) -> tuple[str, str] | None:
     commit = first[-40:]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         return None
-    return next(((verdict, commit) for verdict in VERDICTS if first == heading(verdict, commit)), None)
+    return next(((verdict, commit) for verdict in VERDICTS
+                 if first == heading(skill, verdict, commit)), None)
+
+
+def report_problem(skill: str, changed: str, number: str, commit: str, comments: list[dict]) -> str:
+    """Por qué no basta el último informe de esa skill, o nada si basta."""
+    # La API los da del más antiguo al más reciente.
+    reports = [report for comment in comments if (report := read_report(skill, comment))]
+    if not reports:
+        return f"Cambia {changed} y no hay informe de la App: ejecuta /{skill} {number}."
+    verdict, checked = reports[-1]
+    if checked != commit:
+        return f"El último informe de /{skill} es de otro commit, {checked[:7]}: ejecuta /{skill} {number}."
+    if verdict != CLEAN:
+        return (f"El informe de /{skill} dice {verdict}: resuelve lo que indica y "
+                f"ejecuta /{skill} {number}.")
+    return ""
 
 
 def decide(number: str, commit: str, pull: dict, files: list[dict],
@@ -44,20 +63,18 @@ def decide(number: str, commit: str, pull: dict, files: list[dict],
         return False, f"La PR no va contra {main_branch}: cambia su base y escribe un comentario."
     # Al mover un archivo cuenta también la ruta antigua.
     paths = [file[key] for file in files for key in ("filename", "previous_filename") if key in file]
-    if not any(map(is_code, paths)):
-        return True, "No cambia código: no necesita informe de /verificar."
-    # La API los da del más antiguo al más reciente.
-    reports = [report for comment in comments if (report := read_report(comment))]
-    if not reports:
-        return False, f"Cambia código y no hay informe de la App: ejecuta /verificar {number}."
-    verdict, verified = reports[-1]
-    if verified != commit:
-        return False, (f"El último informe es de otro commit, {verified[:7]}: "
-                       f"ejecuta /verificar {number}.")
-    if verdict != CLEAN:
-        return False, (f"El informe dice {verdict}: resuelve lo que indica y "
-                       f"ejecuta /verificar {number}.")
-    return True, "El último informe de /verificar es de este commit y no tiene bloqueos."
+    needed = {}
+    if any(map(SPEC_FILE.fullmatch, paths)):
+        needed["revisar"] = "una especificación"
+    if any(map(is_code, paths)):
+        needed["verificar"] = "código"
+    if not needed:
+        return True, "No cambia código ni especificaciones: no necesita ningún informe."
+    for skill, changed in needed.items():
+        if problem := report_problem(skill, changed, number, commit, comments):
+            return False, problem
+    names = " y el de ".join(f"/{skill}" for skill in needed)
+    return True, f"Este commit no tiene bloqueos, según el último informe de {names}."
 
 
 def pages(path: str) -> list[dict]:

@@ -1,4 +1,4 @@
-"""Lo que check_pr.py, veredicto.py y verificado.py necesitan saber de este proyecto.
+"""Lo que check_pr.py, veredicto.py, revision.py y verificado.py necesitan saber de este proyecto.
 
 En otro repositorio se escribe de nuevo.
 """
@@ -8,7 +8,7 @@ import re
 from check import TEXT_OR_COMMENT
 
 MAINTAINER = "MiguelxR"
-# App de GitHub que publica los informes de /verificar. Solo puede leer y comentar.
+# App de GitHub que publica los informes de /revisar y /verificar. Solo puede leer y comentar.
 VERIFIER = "miguelxr-verificador"
 # Prefijo de las issues en Linear: la issue N es la ARC-N.
 LINEAR_TEAM = "ARC"
