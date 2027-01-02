@@ -1,8 +1,9 @@
 name: Verificado
 
-# Publica el estado «verificado» en el último commit de la PR: en verde solo si no lleva código del
-# juego o si su informe de /verificar no tiene bloqueos. Un commit nuevo empieza sin estado, así que
-# un informe anterior no le sirve.
+# Publica el estado «verificado» en el último commit de la PR: en verde solo si cada revisión que necesita,
+# /revisar para una especificación y /verificar para lo demás, tiene un informe sin bloqueos. Una PR que
+# solo cambia documentos no necesita ninguna. Un commit nuevo empieza sin estado, así que un informe
+# anterior no le sirve.
 #
 # Solo ejecuta scripts de main: nunca descargues aquí el código de la PR, porque el permiso de escritura
 # quedaría a su alcance. La cuenta del agente no puede cambiar este archivo. En una PR desde un fork, GitHub
