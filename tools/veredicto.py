@@ -1,4 +1,5 @@
-"""Calcula el veredicto de /verificar, escribe su informe y lo publica en la PR.
+"""Calcula el veredicto de /verificar, escribe su informe y lo publica en la PR. El de /revisar lo hace
+revision.py, que usa de aquí lo que comparten.
 
 Uso: python tools/veredicto.py <número de PR> <commit verificado> <respuestas.toml> [--mostrar]
 
@@ -49,6 +50,8 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 
 import check_pr
@@ -75,6 +78,8 @@ MAINTAINABILITY = {
             "sin límite.", "Los bucles, y lo que se crea y no se libera."),
 }
 NOT_APPLICABLE = "no aplica"
+# Piden juicio, así que cada uno lleva su propia prueba: los de mantenibilidad y los de revision.py.
+ALONE = ("M-", "E-")
 MAINTAINABILITY_BLOCK_FIELDS = ("de", "donde", "consecuencia", "alternativa")
 # Lo que no lleva código del producto, además de tecnologia.PROTECTED. Lo desconocido cuenta como
 # código.
@@ -104,16 +109,18 @@ def is_maintainability(table: dict) -> bool:
     return is_texts(names) and any(name.startswith("M-") for name in names)
 
 
-def required_fields(kind: str, table: dict, fast: bool) -> tuple[str, ...]:
+def fields_of(kind: str, table: dict, fast: bool) -> dict[str, tuple[str, ...]]:
+    """Campos de una respuesta o de un bloqueo, con sus valores si no admiten cualquier texto."""
     if kind == "bloqueo":
-        return MAINTAINABILITY_BLOCK_FIELDS if is_maintainability(table) else BLOCK_FIELDS
+        return dict.fromkeys(
+            MAINTAINABILITY_BLOCK_FIELDS if is_maintainability(table) else BLOCK_FIELDS, ())
     if is_maintainability(table):
-        return ("de", "cumple", "prueba")
-    return ("de", "cumple", "prueba", *(["criterio"] if fast else []),
-            *(["test_detecta"] if "C-" in str(table.get("de")) else []))
+        return {"de": (), "cumple": (YES, NO, NOT_APPLICABLE), "prueba": ()}
+    return {"de": (), "cumple": STATES, "prueba": (), **({"criterio": ()} if fast else {}),
+            **({"test_detecta": STATES} if "C-" in str(table.get("de")) else {})}
 
 
-def form_problems(data: dict, fast: bool) -> list[str]:
+def form_problems(data: dict, fields_of: Callable[[str, dict], dict[str, tuple[str, ...]]]) -> list[str]:
     """Campos que faltan, sobran o no tienen el tipo esperado."""
     problems = [f"sobra «{key}»" for key in data
                 if key not in ("observaciones", "respuesta", "bloqueo")]
@@ -126,28 +133,33 @@ def form_problems(data: dict, fast: bool) -> list[str]:
             problems.append(f"cada {kind} empieza por [[{kind}]], con dos corchetes")
             continue
         for number, table in enumerate(tables, 1):
-            fields = required_fields(kind, table, fast)
-            states = (YES, NO, NOT_APPLICABLE) if is_maintainability(table) else STATES
-            name = f"{kind} {number}"
-            if is_maintainability(table) and len(table["de"]) > 1:
-                problems.append(f"{name}: cada M-N va solo, sin otros en «de»")
-            problems += [f"{name}: sobra «{field}»" for field in table if field not in fields]
-            for field in fields:
-                value = table.get(field)
-                if not value or not is_texts(value if field == "de" else [value]):
-                    problems.append(f"{name}: «{field}» falta o no es "
-                                    + ("una lista de textos" if field == "de" else "un texto"))
-                elif field in ("cumple", "test_detecta") and value not in states:
-                    problems.append(f"{name}: «{field}» es «{'», «'.join(states)}»")
-                elif field == "donde" and not re.fullmatch(r"\S.*:[1-9]\d*", value):
-                    problems.append(f"{name}: «donde» es archivo:línea")
+            problems += [f"{kind} {number}: {problem}"
+                         for problem in table_problems(table, fields_of(kind, table))]
+    return problems
+
+
+def table_problems(table: dict, fields: dict[str, tuple[str, ...]]) -> list[str]:
+    problems = [f"sobra «{field}»" for field in table if field not in fields]
+    for field, allowed in fields.items():
+        value = table.get(field)
+        values = value if field == "de" else [value]
+        if not value or not is_texts(values):
+            problems.append(f"«{field}» falta o no es "
+                            + ("una lista de textos" if field == "de" else "un texto"))
+        elif allowed and not set(values) <= set(allowed):
+            problems.append(f"«{field}» es «{'», «'.join(allowed)}»")
+        elif field == "donde" and not re.fullmatch(r"\S.*:[1-9]\d*", value):
+            problems.append("«donde» es archivo:línea")
+        elif field == "de" and len(value) > 1:
+            problems += [f"cada {kind}N va solo, sin otros en «de»" for kind in ALONE
+                         if any(name.startswith(kind) for name in value)]
     return problems
 
 
 def ids_with(data: dict, state: str) -> set[str]:
     """Identificadores con ese estado, por sí mismos o por su test."""
     return {name for answer in data.get("respuesta", []) for name in answer["de"]
-            if answer["cumple"] == state
+            if answer.get("cumple") == state
             or name.startswith("C-") and answer["test_detecta"] == state}
 
 
@@ -157,24 +169,29 @@ def answer_problems(data: dict, expected: list[str]) -> list[str]:
     blocked = {name for block in data.get("bloqueo", []) for name in block["de"]}
     failed = ids_with(data, NO)
     return ([f"falta la respuesta de {name}" for name in expected if name not in answered]
-            + [f"sobra {name}: no es de la especificación ni de mantenibilidad"
+            + [f"sobra {name}: no es de lo que hay que responder"
                for name in dict.fromkeys(answered) if name not in expected]
             + [f"{name} tiene varias respuestas"
                for name in dict.fromkeys(answered) if answered.count(name) > 1]
             + [f"falta el bloqueo de {name}" for name in sorted(failed - blocked)]
             + [f"hay un bloqueo de {name}, pero ninguna respuesta suya es «no»"
-               for name in sorted(blocked - failed) if re.fullmatch(r"[CIM]-\d+", name)])
+               for name in sorted(blocked - failed) if re.fullmatch(r"[CEIM]-\d+", name)])
+
+
+def text_lines(commit: str) -> dict[str, int]:
+    """Cuántas líneas tiene cada archivo del commit. Sin vacíos ni binarios."""
+    counts = re.findall(r"^\w+:([^\0]+)\0(\d+)$", check_pr.git("grep", "-I", "-c", "-z", "", commit),
+                        re.MULTILINE)
+    return {path: int(count) for path, count in counts}
 
 
 def code_lines(files: list[str], commit: str) -> dict[str, int]:
-    """Cuántas líneas tiene cada archivo de código de la lista. Sin borrados, vacíos ni binarios."""
-    counts = re.findall(r"^\w+:([^\0]+)\0(\d+)$", check_pr.git("grep", "-I", "-c", "-z", "", commit),
-                        re.MULTILINE)
-    return {path: int(count) for path, count in counts if path in files and is_code(path)}
+    """Las del código de la lista. Un archivo borrado no está en el commit."""
+    return {path: count for path, count in text_lines(commit).items() if path in files and is_code(path)}
 
 
 def cited_lines(text: str, lines: dict[str, int]) -> list[str]:
-    """Los archivo:línea del texto que existen en el código que cambia la PR."""
+    """Los archivo:línea del texto que existen en esos archivos."""
     return [match[0] for match in re.finditer(r"([\w./@+-]+):(\d+)", text)
             if 1 <= int(match[2]) <= lines.get(match[1], 0)]
 
@@ -198,27 +215,50 @@ def verdict(data: dict) -> str:
     return INCOMPLETE if ids_with(data, PENDING) else CLEAN
 
 
-def heading(verdict: str, commit: str) -> str:
+def heading(skill: str, verdict: str, commit: str) -> str:
     """Primera línea del informe. verificado.py lo reconoce por ella."""
-    return f"**/verificar: {verdict}** · commit {commit}"
+    return f"**/{skill}: {verdict}** · commit {commit}"
 
 
 def label(names: list[str]) -> str:
     """«C-1 a C-4, C-7», en lugar de nombrarlos uno a uno."""
-    runs: list[list[tuple[str, int]]] = []
-    for kind, number in sorted((name[0], int(name[2:])) for name in names):
-        if runs and runs[-1][-1] == (kind, number - 1):
-            runs[-1].append((kind, number))
+    def number(name: str) -> int:
+        return int(name[2:])
+
+    runs: list[list[str]] = []
+    for name in sorted(names, key=lambda name: (name[0], number(name))):
+        if runs and name[0] == runs[-1][-1][0] and number(name) == number(runs[-1][-1]) + 1:
+            runs[-1].append(name)
         else:
-            runs.append([(kind, number)])
-    shown = [[f"{kind}-{number}" for kind, number in run] for run in runs]
-    return ", ".join(f"{run[0]} a {run[-1]}" if len(run) > 2 else ", ".join(run) for run in shown)
+            runs.append([name])
+    return ", ".join(f"{run[0]} a {run[-1]}" if len(run) > 2 else ", ".join(run) for run in runs)
 
 
 def item(text: str, level: int = 0) -> str:
     """Elemento de una lista. Sus demás líneas se sangran para que sigan dentro."""
     indent = "  " * level
     return f"{indent}- " + text.strip().replace("\n", f"\n{indent}  ")
+
+
+def titled(title: str, items: Iterable[str]) -> str:
+    """Una lista con su título, o nada si está vacía."""
+    shown = [*items]
+    return "\n".join([f"**{title}:**", "", *shown]) if shown else ""
+
+
+def assemble(first_line: str, blocks: list[str], answers: list[str], observations: list[str],
+             pending: list[str]) -> str:
+    """Lo que bloquea va primero, y las secciones vacías no salen."""
+    sections = [
+        first_line,
+        "" if blocks or observations or pending else "Sin hallazgos.",
+        titled("Bloquean", blocks),
+        *answers,
+        titled("Observaciones", map(item, observations)),
+        titled("Sin comprobar", pending),
+        "Este informe no vale para commits posteriores.",
+    ]
+    return "\n\n".join(section.strip() for section in sections if section) + "\n"
 
 
 def maintainability_section(data: dict, lines: dict[str, int]) -> str:
@@ -237,7 +277,6 @@ def maintainability_section(data: dict, lines: dict[str, int]) -> str:
 
 def report(data: dict, expected: list[str], commit: str, lines: dict[str, int]) -> str:
     answers = [answer for answer in data["respuesta"] if not is_maintainability(answer)]
-    observations = data.get("observaciones", [])
     blocks, criteria, pending = [], [], []
     for block in data.get("bloqueo", []):
         blocks.append(item(f"`{block['donde']}` ({', '.join(block['de'])})"))
@@ -261,17 +300,10 @@ def report(data: dict, expected: list[str], commit: str, lines: dict[str, int]) 
         f"{sum(name.startswith(kind) for name in met)} de {total} {noun}"
         for kind, noun in (("C-", "criterios"), ("I-", "interpretaciones (I-N)"))
         if (total := sum(name.startswith(kind) for name in expected)))
-    sections = [
-        heading(verdict(data), commit),
-        "" if blocks or observations or pending else "Sin hallazgos.",
-        "\n".join(["**Bloquean:**", "", *blocks]) if blocks else "",
+    return assemble(heading("verificar", verdict(data), commit), blocks, [
         "\n".join([f"**Criterios:** se cumplen {count}.", "", *criteria]),
         maintainability_section(data, lines),
-        "\n".join(["**Observaciones:**", "", *map(item, observations)]) if observations else "",
-        "\n".join(["**Sin comprobar:**", "", *pending]) if pending else "",
-        "Este informe no vale para commits posteriores.",
-    ]
-    return "\n\n".join(section.strip() for section in sections if section) + "\n"
+    ], data.get("observaciones", []), pending)
 
 
 def refuse(problems: list[str]) -> None:
@@ -288,45 +320,51 @@ def gh(*arguments: str) -> str:
     return result.stdout
 
 
-def main() -> None:
+def start(description: str) -> tuple[argparse.Namespace, dict, dict]:
+    """Los argumentos, la PR y las respuestas. Solo sirve el último commit de la PR."""
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
-        description=f"{__doc__}\n{criteria_help()}",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pr", help="número de la PR")
-    parser.add_argument("commit", help="SHA completo del commit verificado")
+    parser.add_argument("commit", help="SHA completo del commit comprobado")
     parser.add_argument("respuestas", type=Path, help="archivo TOML")
     parser.add_argument("--mostrar", action="store_true", help="muestra el informe sin publicarlo")
     arguments = parser.parse_args()
 
     pull = json.loads(gh("pr", "view", arguments.pr, "--json", "body,headRefOid,files"))
     if pull["headRefOid"] != arguments.commit:
-        refuse([f"el último commit de la PR es {pull['headRefOid']}, no el verificado: empieza de nuevo"])
-    issue = check_pr.issue_number(pull["body"])
-    expected = ["C-1"]
-    if issue:
-        path = f"specs/{issue}/spec.md"
-        expected = check_pr.identifiers(check_pr.git("show", f"origin/main:{path}"))
+        refuse([f"el último commit de la PR es {pull['headRefOid']}, no el comprobado: empieza de nuevo"])
     try:
         # PowerShell añade una marca al principio que TOML no admite.
-        data = tomllib.loads(arguments.respuestas.read_text(encoding="utf-8-sig"))
+        return arguments, pull, tomllib.loads(arguments.respuestas.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:
         refuse([f"no se puede leer {arguments.respuestas}: {error}"])
-    refuse(form_problems(data, fast=not issue))
-    refuse(answer_problems(data, [*expected, *MAINTAINABILITY]))
-    # gh da 100 archivos como máximo: en una PR mayor hay que citar alguno de ellos.
-    lines = code_lines([file["path"] for file in pull["files"]], arguments.commit)
-    refuse(citation_problems(data, lines))
 
-    text = report(data, expected, arguments.commit, lines)
+
+def publish(arguments: argparse.Namespace, verdict: str, text: str) -> None:
     if arguments.mostrar:
         print(text, end="")
         return
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder, "informe.md")
         file.write_text(text, encoding="utf-8", newline="\n")
-        print(verdict(data), gh("pr", "comment", arguments.pr, "--body-file", str(file)).strip())
+        print(verdict, gh("pr", "comment", arguments.pr, "--body-file", str(file)).strip())
+
+
+def main() -> None:
+    arguments, pull, data = start(f"{__doc__}\n{criteria_help()}")
+    issue = check_pr.issue_number(pull["body"])
+    expected = ["C-1"]
+    if issue:
+        path = f"specs/{issue}/spec.md"
+        expected = check_pr.identifiers(check_pr.git("show", f"origin/main:{path}"))
+    refuse(form_problems(data, partial(fields_of, fast=not issue)))
+    refuse(answer_problems(data, [*expected, *MAINTAINABILITY]))
+    # gh da 100 archivos como máximo: en una PR mayor hay que citar alguno de ellos.
+    lines = code_lines([file["path"] for file in pull["files"]], arguments.commit)
+    refuse(citation_problems(data, lines))
+    publish(arguments, verdict(data), report(data, expected, arguments.commit, lines))
 
 
 if __name__ == "__main__":

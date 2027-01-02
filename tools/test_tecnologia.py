@@ -49,10 +49,12 @@ class RulesTest(unittest.TestCase):
     """Con los documentos de verdad: si cambia su formato, el control deja de reconocerlos."""
 
     def rules(self, before: str = "", after: str = "", path: str = "docs/domain-rules.md",
-              issue: str = "9") -> tuple[list[str], dict[str, str], list[str]]:
+              issue: str = "9", others: frozenset[str] = frozenset(),
+              ) -> tuple[list[str], dict[str, str], list[str]]:
         source = Path(__file__).parents[1].joinpath(path).read_text(encoding="utf-8")
         self.assertIn(before, source)
-        return tecnologia.rules_in(path, source.replace(before, after, 1) if before else source, issue)
+        return tecnologia.rules_in(path, source.replace(before, after, 1) if before else source, issue,
+                                   others)
 
     def test_every_row_of_the_documents_is_recognized(self):
         for path in tecnologia.RULE_FILES:
@@ -90,6 +92,23 @@ class RulesTest(unittest.TestCase):
                              ("| R-05 | Algo | Confirmada | 9 |", "R-05 está repetida")]:
             with self.subTest(row):
                 self.assertIn(problem, "".join(self.rules(separator, f"{separator}\n{row}")[2]))
+
+    def test_only_the_text_of_a_named_rule_is_left_out_of_the_rest(self):
+        separator = "|---|---|---|---|"
+
+        def added(row: str) -> tuple[list[str], dict[str, str], list[str]]:
+            return self.rules(separator, f"{separator}\n{row}", others=frozenset({"R-90"}))
+
+        rest, rows, problems = added("| R-90 | Algo | Confirmada | 7 |")
+        self.assertEqual((rows["R-90"], problems), ("| R-90 | Algo | Confirmada | 7 |", []))
+        self.assertEqual(added("| R-90 | Otra cosa | Confirmada | 7 |")[0], rest)
+        for row, problem in [("| R-90 | Algo | Confirmada | 8 |", ""),
+                             ("| R-90 | Algo | Por confirmar | 7 |", "R-90 no está «Confirmada»"),
+                             ("| R-90 | Algo | Confirmada | 9 |", "R-90 es de la issue 9")]:
+            with self.subTest(row):
+                changed, _, problems = added(row)
+                self.assertNotEqual(changed, rest)
+                self.assertIn(problem, "".join(problems))
 
 
 class ProjectFilesTest(unittest.TestCase):

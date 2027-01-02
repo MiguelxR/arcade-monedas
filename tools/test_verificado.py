@@ -7,6 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
+import revision
 import veredicto
 import verificado
 
@@ -14,10 +15,15 @@ HEAD, OLD = "a" * 40, "b" * 40
 APP = "revisor[bot]"
 
 
-def comment(verdict: str = "SIN BLOQUEOS", commit: str = HEAD, **changes: object) -> dict:
+def comment(verdict: str = "SIN BLOQUEOS", commit: str = HEAD, skill: str = "verificar",
+            **changes: object) -> dict:
     return {"user": {"login": APP}, "created_at": "2026-01-01T10:00:00Z",
             "updated_at": "2026-01-01T10:00:00Z",
-            "body": f"**/verificar: {verdict}** · commit {commit}\n\nSin hallazgos.\n"} | changes
+            "body": f"**/{skill}: {verdict}** · commit {commit}\n\nSin hallazgos.\n"} | changes
+
+
+def review(verdict: str = "SIN BLOQUEOS", **changes: object) -> dict:
+    return comment(verdict, skill="revisar", **changes)
 
 
 class VerifiedTest(unittest.TestCase):
@@ -59,10 +65,41 @@ class VerifiedTest(unittest.TestCase):
 
     def assert_invalid(self, **changes: object) -> None:
         self.assert_result(1, "no hay informe", ["a.x"], [comment(**changes)])
+        self.assert_result(1, "no hay informe", [self.SPEC], [review(**changes)])
 
-    def test_without_code_needs_no_report(self):
+    SPEC = "specs/7/spec.md"
+
+    def test_without_code_or_spec_needs_no_report(self):
         self.assert_result(0, "No cambia código", [
-            "specs/7/spec.md", "docs/reglas.md", "README.md", "controles/a.x", "AGENTS.md"], [])
+            "specs/_plantilla.md", "specs/7/notas.md", "docs/reglas.md", "README.md", "controles/a.x",
+            "AGENTS.md"], [])
+
+    def test_a_spec_needs_a_clean_review_of_the_last_commit(self):
+        for files in [[self.SPEC], ["docs/reglas.md", self.SPEC],
+                      [{"filename": "docs/a.md", "previous_filename": self.SPEC}]]:
+            for comments, reason in [
+                    ([], "una especificación y no hay informe de la App: ejecuta /revisar 7"),
+                    ([review(commit=OLD)], "otro commit, bbbbbbb: ejecuta /revisar 7"),
+                    ([review("CON BLOQUEOS")], "CON BLOQUEOS"),
+                    ([review("INCOMPLETA")], "INCOMPLETA"),
+                    ([review(), review("CON BLOQUEOS")], "CON BLOQUEOS"),
+                    ([review("CON BLOQUEOS"), review()], "")]:
+                with self.subTest(files=files, comments=comments):
+                    self.assert_result(int(bool(reason)), reason, files, comments)
+
+    def test_a_report_never_counts_as_the_other(self):
+        self.assert_result(1, "ejecuta /revisar 7", [self.SPEC], [comment()])
+        self.assert_result(1, "ejecuta /verificar 7", ["a.x"], [review()])
+        # Tampoco tapa uno anterior del otro tipo.
+        self.assert_result(1, "CON BLOQUEOS", [self.SPEC], [review("CON BLOQUEOS"), comment()])
+        self.assert_result(0, "no tiene bloqueos", [self.SPEC], [review(), comment("CON BLOQUEOS")])
+
+    def test_code_and_spec_need_both_reports(self):
+        files = ["a.x", self.SPEC]
+        self.assert_result(1, "ejecuta /revisar 7", files, [comment()])
+        self.assert_result(1, "ejecuta /verificar 7", files, [review()])
+        for comments in [[comment(), review()], [review(), comment()]]:
+            self.assert_result(0, "/revisar y el de /verificar", files, comments)
 
     def test_any_other_file_is_code(self):
         for file in ["codigo/a.x", "nuevo", "codigo/docs/a.md", "README.md.x", "AGENTS.md/a.x",
@@ -114,6 +151,7 @@ class VerifiedTest(unittest.TestCase):
 
     def test_the_first_line_is_exact(self):
         line = f"**/verificar: SIN BLOQUEOS** · commit {HEAD}"
+        self.assert_result(0, "no tiene bloqueos", ["a.x"], [comment(body=line)])
         for body in [None, "", f"\n{line}", f"> {line}", f"{line} ", f"{line}\r\n", f"x\n{line}",
                      line.replace("SIN", "Sin"), line.replace("SIN BLOQUEOS", "APROBADA")]:
             with self.subTest(body):
@@ -128,6 +166,8 @@ class VerifiedTest(unittest.TestCase):
         data = {"respuesta": [{"de": ["C-1"], "cumple": "sí", "test_detecta": "sí", "prueba": "x"}]}
         text = veredicto.report(data, ["C-1"], HEAD, {})
         self.assert_result(0, "no tiene bloqueos", ["a.x"], [comment(body=text)])
+        text = revision.report({"respuesta": [{"de": ["E-1"], "cumple": "sí", "prueba": "x"}]}, HEAD)
+        self.assert_result(0, "no tiene bloqueos", [self.SPEC], [comment(body=text)])
 
     def test_an_incomplete_list_of_files_is_an_error(self):
         with self.assertRaisesRegex(SystemExit, "1 de los 2 archivos"):

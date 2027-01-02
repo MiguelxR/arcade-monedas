@@ -1,4 +1,4 @@
-"""Lo que check_pr.py, veredicto.py y verificado.py necesitan saber de este proyecto.
+"""Lo que check_pr.py, veredicto.py, revision.py y verificado.py necesitan saber de este proyecto.
 
 En otro repositorio se escribe de nuevo.
 """
@@ -8,7 +8,7 @@ import re
 from check import TEXT_OR_COMMENT
 
 MAINTAINER = "MiguelxR"
-# App de GitHub que publica los informes de /verificar. Solo puede leer y comentar.
+# App de GitHub que publica los informes de /revisar y /verificar. Solo puede leer y comentar.
 VERIFIER = "miguelxr-verificador"
 # Prefijo de las issues en Linear: la issue N es la ARC-N.
 LINEAR_TEAM = "ARC"
@@ -20,7 +20,7 @@ TEST_FILES = [":(glob)tests/**/test_*.gd"]
 # Documentos con las reglas, y cómo es en cada uno la fila de una issue.
 RULE_FILES = {
     "docs/domain-rules.md":
-        r"\| (?P<rule>R-\d+) \|[^|]+\| (?P<state>[^|]+) \| (?P<issue>\d+) \|",
+        r"\| (?P<rule>R-\d+) \|(?P<text>[^|]+)\| (?P<state>[^|]+) \| (?P<issue>\d+) \|",
     "docs/issues.md": r"\| (?P<issue>\d+) \|(?:[^|]+\|){4}",
 }
 
@@ -56,22 +56,30 @@ def cited_tests(text: str) -> list[str]:
     return re.findall(r"`(test_\w+)`", text)
 
 
-def rules_in(path: str, source: str, issue: str) -> tuple[list[str], dict[str, str], list[str]]:
+def rules_in(path: str, source: str, issue: str,
+             others: frozenset[str] = frozenset()) -> tuple[list[str], dict[str, str], list[str]]:
     """Separa un documento de reglas: las demás líneas, las filas de la issue por nombre y lo que
-    impide aprobarlas."""
+    impide aprobarlas.
+
+    Las reglas de otras issues que se nombran en others van en las filas y también, sin su texto, en las
+    demás líneas: así se ve si cambia algo más que el texto."""
     rest, rows, problems, in_table = [], {}, [], False
     for line in source.split("\n"):
         # Fuera de la tabla, una fila es solo texto.
         in_table = line.startswith("|---") or in_table and line.startswith("|")
         row = re.fullmatch(RULE_FILES[path], line) if in_table else None
-        if not row or row["issue"] != issue:
+        cells = row.groupdict() if row else {}
+        if cells.get("issue") != issue and cells.get("rule") not in others:
             rest.append(line)
             continue
-        cells = row.groupdict()
         name = cells.get("rule", f"la fila {issue} de {path}")
         if name in rows or any(other.startswith(f"| {name} |") for other in source.split("\n")
                                if other != line):
             problems.append(f"{name} está repetida en {path}")
+        if cells["issue"] != issue:
+            rest.append(f"| {name} | … | {cells['state']} | {cells['issue']} |")
+        elif name in others:
+            problems.append(f"{name} es de la issue {issue}: quítala de «Otras reglas»")
         if cells.get("state", "Confirmada") != "Confirmada":
             problems.append(f"{name} no está «Confirmada»")
         rows[name] = line

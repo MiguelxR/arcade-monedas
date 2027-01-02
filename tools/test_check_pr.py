@@ -1,5 +1,7 @@
 """Tests de tools/check_pr.py. Se copian con él: usan una tecnología inventada, no la del proyecto."""
 
+import contextlib
+import io
 import os
 import re
 import subprocess
@@ -60,11 +62,14 @@ class FakeTechnology:
         return re.findall(r"«([^»]+ > [^»]+)»", text)
 
     @staticmethod
-    def rules_in(path: str, source: str, issue: str) -> tuple[list[str], dict[str, str], list[str]]:
+    def rules_in(path: str, source: str, issue: str,
+                 others: frozenset[str]) -> tuple[list[str], dict[str, str], list[str]]:
         """Una regla es una línea «nombre issue: contenido». «?» indica que no está confirmada."""
         lines = source.split("\n")
-        rows = {line.split()[0]: line for line in lines if re.match(rf"\S+ {issue}: ", line)}
-        return ([line for line in lines if line not in rows.values()], rows,
+        own = {line.split()[0]: line for line in lines if re.match(rf"\S+ {issue}: ", line)}
+        rows = own | {line.split()[0]: line for line in lines if line.split(" ")[0] in others}
+        return ([line.partition(":")[0] if line in rows.values() else line
+                 for line in lines if line not in own.values()], rows,
                 [f"{name} sin confirmar" for name, line in rows.items() if "?" in line])
 
     @staticmethod
@@ -190,8 +195,9 @@ class PullRequestTest(ProcessCase):
                  "docs/tareas.txt": "T-2 2: x\nT-3 3: Y\n"}
     CHANGES = "N-2 (cambia), N-3 (desaparece), N-4 (nueva), T-3 (cambia)"
 
-    def check_rules(self) -> tuple[str, str]:
-        kind, problems = self.check("3. Otra", link="Part of EQ-3")
+    def check_rules(self, others: str = "") -> tuple[str, str]:
+        line = f"\r\n\r\n**Otras reglas:** {others}" if others else ""
+        kind, problems = self.check("3. Otra", link=f"Part of EQ-3{line}")
         return kind, "\n".join(problems)
 
     def test_rules_and_their_spec_pass_together_and_are_named(self):
@@ -231,6 +237,66 @@ class PullRequestTest(ProcessCase):
                     self.git("checkout", "-q", "-B", "pr", "main")
                     self.commit({"docs/normas.txt": rules.replace(before, after)} | spec)
                     self.assertIn(f"no «{line}»", self.check_rules()[1])
+
+    def change_rules(self, *changes: tuple[str, str]) -> None:
+        """La PR cambia las normas y añade la especificación de la issue 3."""
+        self.git("checkout", "-q", "-B", "pr", "main")
+        rules = self.RULES["docs/normas.txt"]
+        for before, after in changes:
+            self.assertIn(before, rules)
+            rules = rules.replace(before, after)
+        self.commit({"docs/normas.txt": rules, "specs/3/spec.md": SPEC})
+
+    def test_the_text_of_named_rules_of_other_issues_can_change(self):
+        self.start_with({"docs/normas.txt": self.RULES["docs/normas.txt"] + "N-5 4: e\n"})
+        self.RULES = {"docs/normas.txt": self.RULES["docs/normas.txt"] + "N-5 4: e\n"}
+        self.change_rules(("2: a", "2: A"), ("3: b", "3: B"), ("4: e", "4: E"))
+        self.assertEqual(self.check_rules("N-1, N-5"), (
+            "especificación y reglas de la issue 3: N-1 (cambia, de otra issue), N-2 (cambia), "
+            "N-5 (cambia, de otra issue)", ""))
+        problems = self.check_rules("N-1")[1]
+        self.assertIn("no «+N-5 4: E»", problems)
+        self.assertNotIn("N-1", problems)
+
+    def test_named_rules_of_other_issues_change_only_their_text(self):
+        self.start_with(self.RULES)
+        for change, problem in [
+                (("N-1 2: a\n", ""), "no «-N-1 2»"),
+                (("N-1 2: a", "N-1 4: a"), "no «+N-1 4»"),
+                (("Normas\nN-1 2: a\n", "N-1 2: a\nNormas\n"), "no «"),
+                (("N-1 2: a", "N-1 2: ?"), "N-1 sin confirmar")]:
+            with self.subTest(change):
+                self.change_rules(change)
+                self.assertIn(problem, self.check_rules("N-1")[1])
+        self.change_rules(("N-3 3: c", "N-3 3: c\nN-9 2: z"))
+        self.assertIn("no «+N-9 2»", self.check_rules("N-9")[1])
+
+    def test_a_named_rule_that_does_not_change_fails(self):
+        self.start_with(self.RULES)
+        for changes, others in [([("3: b", "3: B")], "N-1"), ([("2: a", "2: A")], "N-1, N-8"), ([], "N-1")]:
+            with self.subTest(others, changes=changes):
+                self.change_rules(*changes)
+                self.assertEqual(self.check_rules(others)[1],
+                                 f"{others[-3:]} está en «Otras reglas» y no cambia")
+
+    def test_a_draft_is_checked_without_a_pull_request(self):
+        self.start_with(self.RULES)
+        self.commit(self.NEW_RULES | {"specs/3/spec.md": SPEC})
+        body = "**Issue:** 3. Otra\n\nPart of EQ-3\n"
+        for text, branch, code, shown in [
+                (body, "pr", 0, f"OK     borrador.md: especificación y reglas de la issue 3: {self.CHANGES}"),
+                (body + "**Otras reglas:** N-1\n", "pr", 1, "N-1 está en «Otras reglas» y no cambia"),
+                (body, "eq-3", 1, "en el nombre de la rama")]:
+            with self.subTest(text, branch=branch):
+                self.git("branch", "-q", "-m", branch)
+                with open("borrador.md", "w", encoding="utf-8") as file:
+                    file.write(text)
+                output = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+                with (contextlib.redirect_stdout(output),
+                      mock.patch("sys.argv", ["check_pr.py", "borrador.md", "HEAD", "main"])):
+                    self.assertEqual(check_pr.main(), code)
+                output.seek(0)
+                self.assertIn(shown, output.read())
 
     def test_rules_must_be_confirmed(self):
         self.start_with(self.RULES | {"docs/normas.txt": "N-2 3: ?\n"})
