@@ -34,6 +34,18 @@ func test_collecting_a_coin_adds_a_point_and_another_appears() -> void:
 	_assert_five_free_coins()
 
 
+## Con la misma semilla, la segunda moneda prueba primero el sitio que acaba de ocupar la primera.
+func test_new_coin_avoids_the_other_coins() -> void:
+	_main.process_mode = Node.PROCESS_MODE_DISABLED
+	_lay_out_coins()
+	for i: int in 2:
+		_main._rng.seed = 1
+		var oldest: Coin = _coins()[0]
+		oldest.collected.emit(oldest)
+		await wait_process_frames(2)
+	_assert_five_free_coins()
+
+
 func test_new_coin_can_be_collected_right_after_it_appears() -> void:
 	await _collect_first_coin()
 	# Aplazado: se ejecuta tras aparecer la moneda y antes del siguiente paso de física.
@@ -55,15 +67,19 @@ func test_only_the_player_collects_coins() -> void:
 
 ## Vuelve en el mismo paso de física en que se recoge la moneda.
 func _collect_first_coin() -> void:
-	var coins: Array[Coin] = _coins()
-	for i: int in coins.size():
-		coins[i].position = LAYOUT[i]
+	_lay_out_coins()
 	await wait_physics_frames(3)
 	_player.position = LAYOUT[0]
 	for i: int in 10:
 		await get_tree().physics_frame
 		if _score_text() != "0":
 			return
+
+
+func _lay_out_coins() -> void:
+	var coins: Array[Coin] = _coins()
+	for i: int in coins.size():
+		coins[i].position = LAYOUT[i]
 
 
 func _move_player_to_new_coin() -> void:
