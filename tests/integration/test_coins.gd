@@ -34,15 +34,24 @@ func test_collecting_a_coin_adds_a_point_and_another_appears() -> void:
 	_assert_five_free_coins()
 
 
-## Con la misma semilla, la segunda moneda prueba primero el sitio que acaba de ocupar la primera.
-func test_new_coin_avoids_the_other_coins() -> void:
+## La moneda nueva prueba primero un sitio ocupado: por el jugador o por cada una de las demás.
+func test_new_coin_avoids_the_player_and_the_other_coins(
+	index: int = use_parameters([0, 1, 2, 3, 4])
+) -> void:
 	_main.process_mode = Node.PROCESS_MODE_DISABLED
 	_lay_out_coins()
-	for i: int in 2:
-		_main._rng.seed = 1
-		var oldest: Coin = _coins()[0]
-		oldest.collected.emit(oldest)
-		await wait_process_frames(2)
+	var coins: Array[Coin] = _coins()
+	var collected: Coin = coins.pop_front()
+	var obstacles: Array[Node2D] = [_player]
+	obstacles.append_array(coins)
+	# Da un sitio despejado, donde solo estará el obstáculo.
+	var clear_seed: int = 2
+	_main._rng.seed = clear_seed
+	var first_try: Rect2 = CoinPlacement.random_free_rect(_main._rng, AREA, Coin.SIZE, [])
+	obstacles[index].position = first_try.get_center()
+	_main._rng.seed = clear_seed
+	collected.collected.emit(collected)
+	await wait_process_frames(2)
 	_assert_five_free_coins()
 
 
