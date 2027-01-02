@@ -26,7 +26,20 @@ Riesgo: ninguno.
 HEAD = "a" * 40
 # Lo que cambia la PR, con su número de líneas en el commit. Ni el borrado ni la imagen tienen.
 CHANGED = {"codigo/a.x": 12, "codigo/borrado.x": None, "codigo/imagen.png": None, "docs/reglas.md": 9,
-           "controles/c.x": 9}
+           "specs/2/spec.md": 9}
+ASSIGNMENT = """**Issue:** ninguna
+
+## Encargo
+
+| ID | Criterio |
+|---|---|
+| C-1 | Para lo que dice, con `\\| C-9 \\|` |
+| C-2 | Lo dice la skill |
+
+## Qué cambia
+
+| C-8 | Otra tabla |
+"""
 
 
 def answer(names: str, cumple: str = "sí", detecta: str = "sí", extra: str = "") -> str:
@@ -55,11 +68,6 @@ def block(name: str, where: str = "codigo/a.x:3") -> str:
 
 
 class VerdictTest(unittest.TestCase):
-    def setUp(self):
-        patch = mock.patch.object(veredicto.tecnologia, "PROTECTED", ("controles/",))
-        patch.start()
-        self.addCleanup(patch.stop)
-
     def run_tool(self, answers: str, *options: str, body: str = "**Issue:** 2. Puntos",
                  head: str = HEAD) -> str:
         """Devuelve lo que muestra o el motivo por el que se niega. Guarda lo que se publica."""
@@ -193,6 +201,44 @@ Este informe no vale para commits posteriores.
         self.assertIn("**C-1, `test_a` espera 0:** Prueba de C-1.", shown)
         self.assertIn("sobra «criterio»", self.show(named))
 
+    def test_an_assignment_needs_an_answer_for_each_criterion(self):
+        for body in [ASSIGNMENT, ASSIGNMENT.replace("\n", "\r\n"), ASSIGNMENT.partition("\n## Qué")[0]]:
+            with self.subTest(body):
+                self.assert_verdict("SIN BLOQUEOS", self.show(answer("C-1 C-2"), body=body))
+                shown = self.show(answer("C-1"), body=body)
+                self.assertIn("falta la respuesta de C-2", shown)
+                self.assertNotIn("C-8", shown)
+        self.assertIn("sobra «criterio»",
+                      self.show(answer("C-1 C-2", extra='criterio = "x"\n'), body=ASSIGNMENT))
+
+    def test_the_assignment_does_not_count_with_an_issue(self):
+        # Ni siquiera si está mal escrito.
+        for body in [ASSIGNMENT, "**Issue:** ninguna\n\n## Encargo\n"]:
+            body = body.replace("ninguna", "2. Puntos")
+            self.assertIn("falta la respuesta de C-3", self.show(answer("C-1 C-2 I-1 I-2"), body=body))
+            self.assert_verdict("SIN BLOQUEOS", self.show(answer("C-1 C-2 C-3 I-1 I-2"), body=body))
+
+    def test_refuses_an_assignment_with_unseen_or_repeated_criteria(self):
+        second = "| C-2 | Lo dice la skill |"
+        for problem, body in [
+                ("no hay criterios", "**Issue:** ninguna\n\n## Encargo"),
+                ("no hay criterios", "**Issue:** ninguna\n\n## Encargo\n\n- C-1: algo\n\n## Qué cambia\n"),
+                ("esta fila no es un criterio, «| C-N | … |»: | **C-2** |",
+                 ASSIGNMENT.replace("| C-2 |", "| **C-2** |")),
+                ("esta fila no es un criterio, «| C-N | … |»: |C-2|", ASSIGNMENT.replace("| C-2 |", "|C-2|")),
+                ("C-1 está repetido", ASSIGNMENT.replace("| C-2 |", "| C-1 |")),
+                ("C-2 está repetido", ASSIGNMENT + f"\n## Encargo\n\n{second}\n")]:
+            with self.subTest(body):
+                self.assertIn(f"«## Encargo»: {problem}", self.show(answer("C-1 C-2"), body=body))
+
+    def test_only_an_assignment_admits_a_criterion_without_test(self):
+        answers = answer("C-1") + answer("C-2", detecta="no aplica")
+        shown = self.show(answers, body=ASSIGNMENT)
+        self.assert_verdict("SIN BLOQUEOS", shown)
+        self.assertIn("- **C-2, sin test:** Prueba de C-2.", shown)
+        for body in ("**Issue:** 2. Puntos", "**Issue:** ninguna"):
+            self.assertIn("«test_detecta» es «sí», «no», «sin comprobar»", self.show(answers, body=body))
+
     def test_every_maintainability_criterion_needs_its_own_answer(self):
         fast = answer("C-1", extra='criterio = "`test_a` espera 0"\n')
         for body, rest in [("**Issue:** 2. Puntos", answer("C-1 C-2 C-3 I-1 I-2")),
@@ -216,7 +262,7 @@ Este informe no vale para commits posteriores.
                 ("todo bien", False), ("codigo/a.x", False), ("codigo/a.x:0", False),
                 ("codigo/a.x:13", False), ("a.x:3", False), ("otro/codigo/a.x:3", False),
                 ("codigo/ajeno.x:2", False), ("codigo/borrado.x:1", False), ("docs/reglas.md:1", False),
-                ("controles/c.x:1", False)]:
+                ("specs/2/spec.md:1", False)]:
             with self.subTest(cited):
                 shown = self.show(rest, quality("M-2", prueba=cited), rest=quality_except("M-2"))
                 self.assertEqual("M-2: «prueba» no cita" not in shown, accepted, shown)
@@ -224,6 +270,13 @@ Este informe no vale para commits posteriores.
                     self.assert_verdict("SIN BLOQUEOS", shown)
         failed = rest + quality("M-3", "no", "todo mal") + quality_block()
         self.assertIn("M-3: «prueba» no cita", self.show(failed, rest=quality_except("M-3")))
+
+    def test_a_control_or_an_instruction_can_be_cited(self):
+        rest = answer("C-1 C-2 C-3 I-1 I-2")
+        for file in ("tools/a.py", ".github/workflows/a.yml", ".claude/skills/a/SKILL.md", "AGENTS.md"):
+            with self.subTest(file), mock.patch.dict(CHANGED, {file: 3}):
+                self.assert_verdict("SIN BLOQUEOS", self.show(
+                    rest, quality("M-2", prueba=f"{file}:3"), rest=quality_except("M-2")))
 
     def test_not_applicable_is_refused_with_code_to_cite(self):
         rest = answer("C-1 C-2 C-3 I-1 I-2")
@@ -235,7 +288,7 @@ Este informe no vale para commits posteriores.
 
     def test_not_applicable_without_code_to_cite_needs_only_its_reason(self):
         rest = answer("C-1 C-2 C-3 I-1 I-2")
-        # Quedan un borrado, una imagen, un documento y un control.
+        # Quedan un borrado, una imagen, un documento y una especificación.
         with mock.patch.dict(CHANGED, {"codigo/a.x": None}):
             shown = self.show(rest, rest="".join(
                 quality(name, "no aplica", "Solo borra.") for name in veredicto.MAINTAINABILITY))

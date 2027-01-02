@@ -88,6 +88,10 @@ def identifiers(spec: str) -> list[str]:
             + [f"I-{int(number)}" for number in numbers])
 
 
+def repeated(spec: str) -> list[str]:
+    return [f"{name} está repetido" for name, count in Counter(identifiers(spec)).items() if count > 1]
+
+
 def identifier_problems(spec: str) -> list[str]:
     """Lo que veredicto.py no vería, y nadie tendría que comprobar."""
     section = interpretations(spec)
@@ -96,8 +100,7 @@ def identifier_problems(spec: str) -> list[str]:
     problems += [f"interpretación sin numerar: «{line.strip()}»; si es un riesgo, escríbelo en un "
                  "párrafo que empiece por «Riesgo:»"
                  for line in re.findall(r"^ {0,2}(?:[-*+] |\*\*|Interpretación).*", section, re.MULTILINE)]
-    return problems + [f"{name} está repetido"
-                       for name, count in Counter(identifiers(spec)).items() if count > 1]
+    return problems + repeated(spec)
 
 
 def spec_problems(spec: str) -> list[str]:

@@ -20,11 +20,15 @@ El CI ejecuta lo mismo y, además, `tools/check_pr.py`, que compara la PR con su
 de `main`. Un cambio está terminado cuando pasan los dos. Una PR sin especificación queda en rojo
 hasta que el mantenedor la acepta: dilo al entregarla y no intentes ponerla en verde.
 
-Una PR con código necesita además un informe de `/verificar` sin bloqueos sobre su último commit, y
-cada commit nuevo pide otro. Responde también por la mantenibilidad, con los criterios M-N que muestra
-`python tools/veredicto.py -h`. Una PR con una especificación necesita, en las mismas condiciones, un
-informe de `/revisar`. Lo decide `tools/verificado.py`, y solo valen los informes que publica la App
-`miguelxr-verificador`: no lo hagas en la sesión que ha escrito la PR.
+Una PR que cambie algo que no sea `docs/`, `README.md` o una especificación necesita además un informe de
+`/verificar` sin bloqueos sobre su último commit, y cada commit nuevo pide otro: también si solo cambia
+`tools/`, `.github/`, una skill o este archivo. Responde también por la mantenibilidad, con los criterios
+M-N que muestra `python tools/veredicto.py -h`. Una PR con una especificación necesita, en las mismas
+condiciones, un informe de `/revisar`; con las dos cosas, los dos. Lo decide `tools/verificado.py`, y solo
+valen los informes que publica la App `miguelxr-verificador`: no lo hagas en la sesión que ha escrito la PR.
+
+Si una PR de herramientas nace de un encargo, copia en su descripción, en una sección `## Encargo`, la tabla
+de criterios del encargo (`| C-N | … |`) sin cambiarla: `/verificar` responde por cada uno.
 
 Las reglas de una issue y su especificación van en la misma PR: `/definir` la abre, en rojo, y
 `/especificar` la completa. Con el CI en verde, salvo `verificado`, `/revisar` la comprueba en otra
